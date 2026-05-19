@@ -1,0 +1,108 @@
+<x-app-layout>
+    <x-slot name="header">
+        <div>
+            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                Add MikroTik Gateway
+            </h2>
+            <p class="text-sm text-gray-500 mt-1">
+                Site: {{ $site->name }}
+            </p>
+        </div>
+    </x-slot>
+
+    <div class="py-8">
+        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
+
+            <div class="mb-4 p-4 bg-yellow-50 text-yellow-800 rounded-md text-sm">
+                MACHO APP will store the MikroTik password encrypted. For production, use a separate read-only MikroTik user where possible.
+            </div>
+
+            <div class="bg-white shadow-sm sm:rounded-lg">
+                <div class="p-6">
+                    <form method="POST" action="{{ route('mikrotik-devices.store', $site) }}">
+                        @csrf
+
+                        <div>
+                            <x-input-label for="name" value="Gateway Name" />
+                            <x-text-input id="name"
+                                          name="name"
+                                          type="text"
+                                          class="mt-1 block w-full"
+                                          value="{{ old('name', 'Main MikroTik Gateway') }}"
+                                          required />
+                            <x-input-error :messages="$errors->get('name')" class="mt-2" />
+                        </div>
+
+                        <div class="mt-4">
+                            <x-input-label for="host" value="MikroTik IP / Host" />
+                            <x-text-input id="host"
+                                          name="host"
+                                          type="text"
+                                          class="mt-1 block w-full"
+                                          value="{{ old('host', '192.168.88.1') }}"
+                                          placeholder="192.168.88.1"
+                                          required />
+                            <x-input-error :messages="$errors->get('host')" class="mt-2" />
+                        </div>
+
+                        <div class="mt-4">
+                            <x-input-label for="ssh_port" value="SSH Port" />
+                            <x-text-input id="ssh_port"
+                                          name="ssh_port"
+                                          type="number"
+                                          class="mt-1 block w-full"
+                                          value="{{ old('ssh_port', 22) }}"
+                                          required />
+                            <x-input-error :messages="$errors->get('ssh_port')" class="mt-2" />
+                        </div>
+
+                        <div class="mt-4">
+                            <x-input-label for="username" value="MikroTik Username" />
+                            <x-text-input id="username"
+                                          name="username"
+                                          type="text"
+                                          class="mt-1 block w-full"
+                                          value="{{ old('username') }}"
+                                          required />
+                            <x-input-error :messages="$errors->get('username')" class="mt-2" />
+                        </div>
+
+                        <div class="mt-4">
+                            <x-input-label for="password" value="MikroTik Password" />
+                            <x-text-input id="password"
+                                          name="password"
+                                          type="password"
+                                          class="mt-1 block w-full" />
+                            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                        </div>
+
+                        <div class="mt-4">
+                            <x-input-label for="connection_type" value="Connection Type" />
+                            <select id="connection_type"
+                                    name="connection_type"
+                                    class="mt-1 block w-full border-gray-300 rounded-md shadow-sm">
+                                <option value="ssh" selected>SSH</option>
+                                <option value="routeros_api">RouterOS API Later</option>
+                                <option value="mini_agent">MikroTik Mini-Agent Later</option>
+                                <option value="full_agent">Full Local Agent Later</option>
+                            </select>
+                            <x-input-error :messages="$errors->get('connection_type')" class="mt-2" />
+                        </div>
+
+                        <div class="mt-6 flex items-center justify-between">
+                            <a href="{{ route('sites.show', $site) }}"
+                               class="text-sm text-gray-600 hover:text-gray-900">
+                                Cancel
+                            </a>
+
+                            <x-primary-button>
+                                Save MikroTik
+                            </x-primary-button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</x-app-layout>

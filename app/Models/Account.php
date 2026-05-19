@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Account extends Model
+{
+    /**
+     * The fields that can be mass-assigned.
+     * These are the only columns that can be set via create() or fill().
+     */
+    protected $fillable = [
+        'company_name',
+        'owner_user_id',
+        'country',
+        'city',
+        'phone',
+        'email',
+        'status',
+    ];
+
+    // ── RELATIONSHIPS ──────────────────────────────────────────
+
+    /**
+     * The owner of this account (the user who created it).
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_user_id');
+    }
+
+    /**
+     * All users who belong to this account (staff).
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    /**
+     * All physical sites belonging to this account.
+     */
+    public function sites(): HasMany
+    {
+        return $this->hasMany(Site::class);
+    }
+
+    /**
+     * All subscriptions (history of billing).
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * The current active subscription (or most recent).
+     * Use this for plan limit checks.
+     */
+    public function activeSubscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class)
+            ->whereIn('status', ['active', 'trial'])
+            ->latestOfMany();
+    }
+
+    /**
+     * All MikroTik gateway devices belonging to this account.
+     */
+    public function mikrotikDevices(): HasMany
+    {
+        return $this->hasMany(MikrotikDevice::class);
+    }
+
+    // ── HELPER METHODS ─────────────────────────────────────────
+
+    /**
+     * Check if this account is on an active or trial subscription.
+     */
+    public function isActive(): bool
+    {
+        return $this->activeSubscription()->exists();
+    }
+
+    /**
+     * Check if the account is on a trial.
+     */
+    public function isOnTrial(): bool
+    {
+        return $this->subscriptions()->where('status', 'trial')->exists();
+    }
+}

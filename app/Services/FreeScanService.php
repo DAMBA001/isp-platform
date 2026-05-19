@@ -1,0 +1,326 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\DetectedDevice;
+use App\Models\FreeScanAttempt;
+use App\Models\GatewayHealth;
+use App\Models\MikrotikDevice;
+use App\Models\MikrotikFingerprint;
+use App\Models\ScanResult;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class FreeScanService
+{
+    public function run(Request $request, MikrotikDevice $device): array
+    {
+        $mode = env('MIKROTIK_SCANNER_MODE', 'mock');
+
+        if ($mode === 'mock') {
+            $scanData = $this->mockScanData($device);
+        } else {
+            return [
+                'success' => false,
+                'message' => 'Real scanner mode is not connected yet. Use MIKROTIK_SCANNER_MODE=mock for now.',
+            ];
+        }
+
+        return DB::transaction(function () use ($request, $device, $scanData) {
+            $gatewayMac = $scanData['fingerprint']['gateway_mac'];
+            $fingerprintHash = $scanData['fingerprint']['fingerprint_hash'];
+
+            $fingerprint = MikrotikFingerprint::where('gateway_mac', $gatewayMac)->first();
+
+            if ($fingerprint && $fingerprint->free_scan_used) {
+                FreeScanAttempt::create([
+                    'account_id' => $device->account_id,
+                    'site_id' => $device->site_id,
+                    'mikrotik_device_id' => $device->id,
+                    'mikrotik_fingerprint_id' => $fingerprint->id,
+                    'gateway_mac' => $gatewayMac,
+                    'fingerprint_hash' => $fingerprintHash,
+                    'allowed' => false,
+                    'block_reason' => 'free_scan_already_used',
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'scan_summary_json' => [
+                        'message' => 'This MikroTik has already used its free scan.',
+                    ],
+                ]);
+
+                return [
+                    'success' => false,
+                    'message' => 'This MikroTik has already used its free scan. Subscribe to continue monitoring.',
+                ];
+            }
+
+            if (! $fingerprint) {
+                $fingerprint = MikrotikFingerprint::create([
+                    'gateway_mac' => $gatewayMac,
+                    'fingerprint_hash' => $fingerprintHash,
+                    'router_identity' => $scanData['gateway']['router_identity'],
+                    'board_name' => $scanData['gateway']['board_name'],
+                    'routeros_version' => $scanData['gateway']['routeros_version'],
+                    'interface_macs_json' => $scanData['fingerprint']['interface_macs'],
+                    'ap_mac_snapshot_json' => $scanData['fingerprint']['ap_mac_snapshot'],
+                    'first_account_id' => $device->account_id,
+                    'first_site_id' => $device->site_id,
+                    'first_mikrotik_device_id' => $device->id,
+                    'free_scan_used' => false,
+                    'last_seen_at' => now(),
+                    'status' => 'active',
+                ]);
+            }
+
+            $scanResult = ScanResult::create([
+                'account_id' => $device->account_id,
+                'site_id' => $device->site_id,
+                'mikrotik_device_id' => $device->id,
+                'scan_type' => 'free_scan',
+                'scan_status' => 'success',
+                'started_at' => now(),
+                'finished_at' => now(),
+                'duration_ms' => $scanData['duration_ms'],
+                'raw_summary_json' => $scanData,
+            ]);
+
+            GatewayHealth::create([
+                'account_id' => $device->account_id,
+                'site_id' => $device->site_id,
+                'mikrotik_device_id' => $device->id,
+                'scan_result_id' => $scanResult->id,
+                'status' => 'online',
+                'cpu_usage_percent' => $scanData['gateway']['cpu_usage_percent'],
+                'memory_total' => $scanData['gateway']['memory_total'],
+                'memory_free' => $scanData['gateway']['memory_free'],
+                'memory_used_percent' => $scanData['gateway']['memory_used_percent'],
+                'uptime' => $scanData['gateway']['uptime'],
+                'routeros_version' => $scanData['gateway']['routeros_version'],
+                'board_name' => $scanData['gateway']['board_name'],
+                'router_identity' => $scanData['gateway']['router_identity'],
+                'dhcp_lease_count' => $scanData['counts']['dhcp_leases'],
+                'arp_count' => $scanData['counts']['arp_entries'],
+                'interface_count' => count($scanData['gateway']['interface_macs']),
+            ]);
+
+            foreach ($scanData['detected_devices'] as $detectedDevice) {
+                DetectedDevice::create([
+                    'account_id' => $device->account_id,
+                    'site_id' => $device->site_id,
+                    'mikrotik_device_id' => $device->id,
+                    'scan_result_id' => $scanResult->id,
+                    'mac_address' => $detectedDevice['mac_address'],
+                    'vendor' => $detectedDevice['vendor'],
+                    'source_bridge' => $detectedDevice['source_bridge'],
+                    'source_dhcp' => $detectedDevice['source_dhcp'],
+                    'source_arp' => $detectedDevice['source_arp'],
+                    'dhcp_ip' => $detectedDevice['dhcp_ip'],
+                    'dhcp_hostname' => $detectedDevice['dhcp_hostname'],
+                    'arp_ip' => $detectedDevice['arp_ip'],
+                    'confidence_score' => $detectedDevice['confidence_score'],
+                    'device_category' => $detectedDevice['device_category'],
+                    'first_seen_at' => now(),
+                    'last_seen_at' => now(),
+                    'ignored' => false,
+                ]);
+            }
+
+            $fingerprint->update([
+                'free_scan_used' => true,
+                'free_scan_used_at' => now(),
+                'last_seen_at' => now(),
+            ]);
+
+            FreeScanAttempt::create([
+                'account_id' => $device->account_id,
+                'site_id' => $device->site_id,
+                'mikrotik_device_id' => $device->id,
+                'mikrotik_fingerprint_id' => $fingerprint->id,
+                'gateway_mac' => $gatewayMac,
+                'fingerprint_hash' => $fingerprintHash,
+                'allowed' => true,
+                'block_reason' => null,
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'scan_summary_json' => [
+                    'gateway' => $scanData['gateway'],
+                    'counts' => $scanData['counts'],
+                    'detected_devices_count' => count($scanData['detected_devices']),
+                ],
+            ]);
+
+            $device->update([
+                'status' => 'online',
+                'routeros_version' => $scanData['gateway']['routeros_version'],
+                'board_name' => $scanData['gateway']['board_name'],
+                'router_identity' => $scanData['gateway']['router_identity'],
+                'gateway_mac' => $gatewayMac,
+                'last_seen_at' => now(),
+                'last_scan_at' => now(),
+            ]);
+
+            return [
+                'success' => true,
+                'message' => 'Free scan completed successfully. Mock MikroTik data was saved.',
+                'scan_result_id' => $scanResult->id,
+            ];
+        });
+    }
+
+    private function mockScanData(MikrotikDevice $device): array
+    {
+        $lastHex = strtoupper(str_pad(dechex($device->id), 2, '0', STR_PAD_LEFT));
+
+        $gatewayMac = "AA:BB:CC:DD:EE:$lastHex";
+
+        $interfaceMacs = [
+            $gatewayMac,
+            "AA:BB:CC:DD:EF:$lastHex",
+        ];
+
+        $apMacs = [
+            'C0:25:E9:10:11:01',
+            'C0:25:E9:10:11:02',
+            'C0:25:E9:10:11:03',
+            '58:D9:D5:20:21:04',
+            '58:D9:D5:20:21:05',
+        ];
+
+        $clientMacs = [
+            '3C:2E:FF:91:10:01',
+            'A4:C3:F0:22:19:02',
+            'E8:5A:8B:33:44:03',
+        ];
+
+        $detectedDevices = [
+            [
+                'mac_address' => $apMacs[0],
+                'vendor' => 'TP-Link',
+                'source_bridge' => true,
+                'source_dhcp' => false,
+                'source_arp' => false,
+                'dhcp_ip' => null,
+                'dhcp_hostname' => null,
+                'arp_ip' => null,
+                'confidence_score' => 90,
+                'device_category' => 'likely_ap',
+            ],
+            [
+                'mac_address' => $apMacs[1],
+                'vendor' => 'TP-Link',
+                'source_bridge' => true,
+                'source_dhcp' => false,
+                'source_arp' => false,
+                'dhcp_ip' => null,
+                'dhcp_hostname' => null,
+                'arp_ip' => null,
+                'confidence_score' => 88,
+                'device_category' => 'likely_ap',
+            ],
+            [
+                'mac_address' => $apMacs[2],
+                'vendor' => 'TP-Link',
+                'source_bridge' => true,
+                'source_dhcp' => false,
+                'source_arp' => false,
+                'dhcp_ip' => null,
+                'dhcp_hostname' => null,
+                'arp_ip' => null,
+                'confidence_score' => 86,
+                'device_category' => 'likely_ap',
+            ],
+            [
+                'mac_address' => $apMacs[3],
+                'vendor' => 'Tenda',
+                'source_bridge' => true,
+                'source_dhcp' => false,
+                'source_arp' => false,
+                'dhcp_ip' => null,
+                'dhcp_hostname' => null,
+                'arp_ip' => null,
+                'confidence_score' => 82,
+                'device_category' => 'likely_ap',
+            ],
+            [
+                'mac_address' => $apMacs[4],
+                'vendor' => 'Tenda',
+                'source_bridge' => true,
+                'source_dhcp' => false,
+                'source_arp' => false,
+                'dhcp_ip' => null,
+                'dhcp_hostname' => null,
+                'arp_ip' => null,
+                'confidence_score' => 80,
+                'device_category' => 'likely_ap',
+            ],
+            [
+                'mac_address' => $clientMacs[0],
+                'vendor' => 'Samsung',
+                'source_bridge' => true,
+                'source_dhcp' => true,
+                'source_arp' => true,
+                'dhcp_ip' => '192.168.88.20',
+                'dhcp_hostname' => 'samsung-phone',
+                'arp_ip' => '192.168.88.20',
+                'confidence_score' => 20,
+                'device_category' => 'client_unknown',
+            ],
+            [
+                'mac_address' => $clientMacs[1],
+                'vendor' => 'Apple',
+                'source_bridge' => true,
+                'source_dhcp' => true,
+                'source_arp' => true,
+                'dhcp_ip' => '192.168.88.21',
+                'dhcp_hostname' => 'iphone',
+                'arp_ip' => '192.168.88.21',
+                'confidence_score' => 15,
+                'device_category' => 'client_unknown',
+            ],
+            [
+                'mac_address' => $clientMacs[2],
+                'vendor' => 'HP',
+                'source_bridge' => true,
+                'source_dhcp' => true,
+                'source_arp' => true,
+                'dhcp_ip' => '192.168.88.22',
+                'dhcp_hostname' => 'hp-laptop',
+                'arp_ip' => '192.168.88.22',
+                'confidence_score' => 10,
+                'device_category' => 'client_unknown',
+            ],
+        ];
+
+        return [
+            'success' => true,
+            'mode' => 'mock',
+            'duration_ms' => 1250,
+            'gateway' => [
+                'router_identity' => 'Mock-MikroTik-Gateway-' . $device->id,
+                'board_name' => 'RB951Ui-2HnD',
+                'routeros_version' => '6.49.10',
+                'gateway_mac' => $gatewayMac,
+                'interface_macs' => $interfaceMacs,
+                'uptime' => '5d12h30m',
+                'cpu_usage_percent' => 31,
+                'memory_total' => 134217728,
+                'memory_free' => 67108864,
+                'memory_used_percent' => 50,
+            ],
+            'counts' => [
+                'bridge_hosts' => 8,
+                'dhcp_leases' => 3,
+                'arp_entries' => 3,
+            ],
+            'fingerprint' => [
+                'gateway_mac' => $gatewayMac,
+                'fingerprint_hash' => hash('sha256', $gatewayMac . implode(',', $interfaceMacs)),
+                'interface_macs' => $interfaceMacs,
+                'ap_mac_snapshot' => $apMacs,
+            ],
+            'detected_devices' => $detectedDevices,
+        ];
+    }
+}
