@@ -72,6 +72,16 @@ class FreeScanService
                     'last_seen_at' => now(),
                     'status' => 'active',
                 ]);
+            } else {
+                $fingerprint->update([
+                    'fingerprint_hash' => $fingerprintHash,
+                    'router_identity' => $scanData['gateway']['router_identity'],
+                    'board_name' => $scanData['gateway']['board_name'],
+                    'routeros_version' => $scanData['gateway']['routeros_version'],
+                    'interface_macs_json' => $scanData['fingerprint']['interface_macs'],
+                    'ap_mac_snapshot_json' => $scanData['fingerprint']['ap_mac_snapshot'],
+                    'last_seen_at' => now(),
+                ]);
             }
 
             $scanResult = ScanResult::create([
