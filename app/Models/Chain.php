@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Chain extends Model
 {
@@ -39,6 +40,11 @@ class Chain extends Model
     public function faultDetections(): HasMany
     {
         return $this->hasMany(FaultDetection::class);
+    }
+
+    public function latestFaultDetection(): HasOne
+    {
+        return $this->hasOne(FaultDetection::class)->latestOfMany();
     }
 
     // ── HELPERS ────────────────────────────────────────────────

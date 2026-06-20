@@ -3,20 +3,30 @@
 namespace App\Services;
 
 use App\Models\MikrotikDevice;
-use Illuminate\Support\Facades\Crypt;
 use Symfony\Component\Process\Process;
 
 class MikrotikScannerService
 {
+    public function __construct(private MikrotikScanParserService $parser)
+    {
+    }
+
     public function testConnection(MikrotikDevice $device): array
     {
-        // The MikrotikDevice model uses the 'encrypted' cast which exposes the
-        // decrypted password when accessing the attribute, so we can use it
-        // directly here.
-        $password = $device->encrypted_password ?? '';
+        return $this->runReadOnlyScanner($device);
+    }
 
-        $python = env('PYTHON_BINARY', 'python');
+    public function scanForAps(MikrotikDevice $device): array
+    {
+        $scannerResult = $this->runReadOnlyScanner($device);
 
+        return $this->parser->parse($scannerResult);
+    }
+
+    private function runReadOnlyScanner(MikrotikDevice $device): array
+    {
+        $password = $device->getDecryptedPassword() ?? '';
+        $python = config('services.mikrotik.python_binary', 'python');
         $scriptPath = base_path('scanner/mikrotik_scanner.py');
 
         $process = new Process([
@@ -28,10 +38,10 @@ class MikrotikScannerService
             (string) $device->ssh_port,
             '--username',
             $device->username,
-            '--password',
-            $password,
+            '--password-stdin',
         ]);
 
+        $process->setInput($password);
         $process->setTimeout(60);
         $process->run();
 
@@ -41,7 +51,7 @@ class MikrotikScannerService
         if (! $process->isSuccessful() && $output === '') {
             return [
                 'success' => false,
-                'error' => $errorOutput ?: 'Python scanner failed without output.',
+                'error' => $this->safeScannerError($errorOutput ?: 'Python scanner failed without output.'),
                 'stage' => 'laravel_process',
             ];
         }
@@ -53,11 +63,22 @@ class MikrotikScannerService
                 'success' => false,
                 'error' => 'Scanner returned invalid JSON.',
                 'stage' => 'json_decode',
-                'raw_output' => $output,
-                'error_output' => $errorOutput,
             ];
         }
 
         return $decoded;
+    }
+
+    private function safeScannerError(string $error): string
+    {
+        if ($error === '') {
+            return 'MikroTik scanner failed without output.';
+        }
+
+        if (str_contains(strtolower($error), 'password')) {
+            return 'MikroTik scanner authentication or connection failed.';
+        }
+
+        return $error;
     }
 }

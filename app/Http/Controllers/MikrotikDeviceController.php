@@ -2,19 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\FreeScanService;
-use App\Services\MikrotikScannerService;
+use App\Models\Event;
 use App\Models\MikrotikDevice;
 use App\Models\Site;
+use App\Services\FreeScanService;
+use App\Services\AlertService;
+use App\Services\MikrotikScannerService;
+use App\Services\MonitoringService;
+use App\Services\PlanLimitService;
+use App\Services\RolePermissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\View\View;
 
 class MikrotikDeviceController extends Controller
 {
-    public function create(Request $request, Site $site): View
+    public function create(Request $request, Site $site, RolePermissionService $permissions): View
     {
+        $permissions->ensureCanManageOperationalData($request->user());
         $this->authorizeSite($request, $site);
 
         return view('mikrotik-devices.create', [
@@ -22,9 +27,11 @@ class MikrotikDeviceController extends Controller
         ]);
     }
 
-    public function store(Request $request, Site $site): RedirectResponse
+    public function store(Request $request, Site $site, PlanLimitService $planLimits, AlertService $alerts, RolePermissionService $permissions): RedirectResponse
     {
+        $permissions->ensureCanManageOperationalData($request->user());
         $this->authorizeSite($request, $site);
+        $account = $request->user()->account;
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -35,8 +42,23 @@ class MikrotikDeviceController extends Controller
             'connection_type' => ['required', 'string', 'in:ssh,routeros_api,mini_agent,full_agent'],
         ]);
 
+        if (! $planLimits->canCreateMikrotik($account)) {
+            $alerts->createAlert(
+                $account->id,
+                $site->id,
+                'plan_limit_blocked',
+                'warning',
+                'MikroTik plan limit reached',
+                'A MikroTik gateway could not be added because this account reached its plan limit.'
+            );
+
+            return back()
+                ->withInput()
+                ->with('error', 'You have reached your plan MikroTik limit. Upgrade from Billing to add more gateways.');
+        }
+
         MikrotikDevice::create([
-            'account_id' => $request->user()->account_id,
+            'account_id' => $account->id,
             'site_id' => $site->id,
             'name' => $request->name,
             'host' => $request->host,
@@ -54,16 +76,29 @@ class MikrotikDeviceController extends Controller
             ->with('success', 'MikroTik device added successfully.');
     }
 
-    public function test(Request $request, Site $site, MikrotikDevice $mikrotikDevice, MikrotikScannerService $scanner): RedirectResponse
+    public function test(Request $request, Site $site, MikrotikDevice $mikrotikDevice, MikrotikScannerService $scanner, AlertService $alerts, RolePermissionService $permissions): RedirectResponse
     {
+        $permissions->ensureCanRunOperationalActions($request->user());
         $this->authorizeSite($request, $site);
         $this->authorizeDevice($site, $mikrotikDevice);
 
-        if (env('MIKROTIK_SCANNER_MODE', 'mock') === 'mock') {
+        if (config('services.mikrotik.scanner_mode', 'mock') === 'mock') {
             $mikrotikDevice->update([
                 'status' => 'online',
                 'last_seen_at' => now(),
             ]);
+
+            Event::log(
+                $request->user()->account_id,
+                $site->id,
+                'mikrotik_test_success',
+                'info',
+                'MikroTik test successful',
+                $mikrotikDevice->name . ' responded in mock mode.',
+                $mikrotikDevice->id,
+                'MikrotikDevice',
+                $mikrotikDevice->id
+            );
 
             return redirect()
                 ->route('sites.show', $site)
@@ -78,6 +113,18 @@ class MikrotikDeviceController extends Controller
                 'last_seen_at' => now(),
             ]);
 
+            Event::log(
+                $request->user()->account_id,
+                $site->id,
+                'mikrotik_test_success',
+                'info',
+                'MikroTik test successful',
+                $mikrotikDevice->name . ' responded to read-only connection test.',
+                $mikrotikDevice->id,
+                'MikrotikDevice',
+                $mikrotikDevice->id
+            );
+
             return redirect()
                 ->route('sites.show', $site)
                 ->with('success', 'MikroTik connection successful. Router responded to read-only scan.');
@@ -87,13 +134,28 @@ class MikrotikDeviceController extends Controller
             'status' => 'offline',
         ]);
 
+        $event = Event::log(
+            $request->user()->account_id,
+            $site->id,
+            'mikrotik_test_failed',
+            'warning',
+            'MikroTik test failed',
+            $result['error'] ?? 'MikroTik connection failed.',
+            $mikrotikDevice->id,
+            'MikrotikDevice',
+            $mikrotikDevice->id
+        );
+
+        $alerts->createFromEvent($event);
+
         return redirect()
             ->route('sites.show', $site)
             ->with('error', $result['error'] ?? 'MikroTik connection failed.');
     }
 
-    public function freeScan(Request $request, Site $site, MikrotikDevice $mikrotikDevice, FreeScanService $freeScanService): RedirectResponse
+    public function freeScan(Request $request, Site $site, MikrotikDevice $mikrotikDevice, FreeScanService $freeScanService, AlertService $alerts, RolePermissionService $permissions): RedirectResponse
     {
+        $permissions->ensureCanRunOperationalActions($request->user());
         $this->authorizeSite($request, $site);
         $this->authorizeDevice($site, $mikrotikDevice);
 
@@ -101,13 +163,76 @@ class MikrotikDeviceController extends Controller
 
         if ($result['success'] ?? false) {
             return redirect()
-                ->route('sites.show', $site)
+                ->route('scan-results.show', $result['scan_result_id'])
                 ->with('success', $result['message']);
+        }
+
+        if (! ($result['alert_created'] ?? false)) {
+            $alerts->createAlert(
+                $request->user()->account_id,
+                $site->id,
+                'ap_scan_failed',
+                'warning',
+                'AP scan failed',
+                $result['message'] ?? 'Free scan failed.',
+                $mikrotikDevice->id,
+                'MikrotikDevice',
+                $mikrotikDevice->id
+            );
         }
 
         return redirect()
             ->route('sites.show', $site)
             ->with('error', $result['message'] ?? 'Free scan failed.');
+    }
+
+    public function updateMonitoring(
+        Request $request,
+        Site $site,
+        MikrotikDevice $mikrotikDevice,
+        PlanLimitService $planLimits,
+        MonitoringService $monitoring,
+        RolePermissionService $permissions
+    ): RedirectResponse {
+        $permissions->ensureCanManageOperationalData($request->user());
+
+        $this->authorizeSite($request, $site);
+        $this->authorizeDevice($site, $mikrotikDevice);
+
+        $validated = $request->validate([
+            'monitoring_action' => ['required', 'string', 'in:enable,disable,update_interval'],
+            'scan_interval_minutes' => ['nullable', 'integer', 'in:' . implode(',', MonitoringService::ALLOWED_INTERVALS)],
+        ]);
+
+        if ($validated['monitoring_action'] === 'disable') {
+            $mikrotikDevice->update([
+                'monitoring_enabled' => false,
+                'next_scheduled_scan_at' => null,
+            ]);
+
+            return back()->with('success', 'Continuous monitoring disabled for this MikroTik.');
+        }
+
+        if (! $planLimits->canUseContinuousMonitoring($request->user()->account)) {
+            return back()->with('error', 'Your current plan does not include continuous monitoring. Open Billing to upgrade.');
+        }
+
+        $interval = (int) ($validated['scan_interval_minutes'] ?? $mikrotikDevice->scan_interval_minutes ?: 60);
+
+        $mikrotikDevice->fill([
+            'scan_interval_minutes' => $interval,
+        ]);
+
+        if ($validated['monitoring_action'] === 'enable') {
+            $mikrotikDevice->monitoring_enabled = true;
+            $mikrotikDevice->next_scheduled_scan_at = now();
+        } else {
+            $mikrotikDevice->next_scheduled_scan_at = $monitoring->nextRunAt($mikrotikDevice);
+        }
+
+        $mikrotikDevice->save();
+
+        return back()->with('success', 'Continuous monitoring settings updated.');
     }
 
     private function authorizeSite(Request $request, Site $site): void

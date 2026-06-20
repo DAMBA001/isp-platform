@@ -8,7 +8,14 @@
                     </a>
                 </div>
 
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                @php
+                    $navPermissions = app(\App\Services\RolePermissionService::class);
+                    $navUnreadAlertCount = Auth::check() && Auth::user()->account
+                        ? app(\App\Services\AlertService::class)->unreadCount(Auth::user()->account)
+                        : 0;
+                @endphp
+
+                <div class="hidden sm:-my-px sm:ms-8 sm:flex sm:items-center sm:gap-x-5">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
@@ -16,6 +23,51 @@
                     <x-nav-link :href="route('sites.index')" :active="request()->routeIs('sites.*')">
                         {{ __('Sites') }}
                     </x-nav-link>
+
+                    <x-nav-link :href="route('access-points.index')" :active="request()->routeIs('access-points.*')">
+                        {{ __('APs') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('chains.index')" :active="request()->routeIs('chains.*')">
+                        {{ __('Chains') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('scans.index')" :active="request()->routeIs('scans.*')">
+                        {{ __('Scans') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('faults.index')" :active="request()->routeIs('faults.*')">
+                        {{ __('Faults') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('activity.index')" :active="request()->routeIs('activity.*')">
+                        {{ __('Activity') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('alerts.index')" :active="request()->routeIs('alerts.*')">
+                        {{ __('Alerts') }}
+                        @if ($navUnreadAlertCount > 0)
+                            <span class="ms-1 px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-xs font-semibold">
+                                {{ $navUnreadAlertCount }}
+                            </span>
+                        @endif
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
+                        {{ __('Reports') }}
+                    </x-nav-link>
+
+                    @if ($navPermissions->canManageTeam(Auth::user()))
+                        <x-nav-link :href="route('team.index')" :active="request()->routeIs('team.*')">
+                            {{ __('Team') }}
+                        </x-nav-link>
+                    @endif
+
+                    @if ($navPermissions->canManageBilling(Auth::user()))
+                        <x-nav-link :href="route('billing.index')" :active="request()->routeIs('billing.*')">
+                            {{ __('Billing') }}
+                        </x-nav-link>
+                    @endif
                 </div>
             </div>
 
@@ -85,6 +137,51 @@
             <x-responsive-nav-link :href="route('sites.index')" :active="request()->routeIs('sites.*')">
                 {{ __('Sites') }}
             </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('access-points.index')" :active="request()->routeIs('access-points.*')">
+                {{ __('APs') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('chains.index')" :active="request()->routeIs('chains.*')">
+                {{ __('Chains') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('scans.index')" :active="request()->routeIs('scans.*')">
+                {{ __('Scans') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('faults.index')" :active="request()->routeIs('faults.*')">
+                {{ __('Faults') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('activity.index')" :active="request()->routeIs('activity.*')">
+                {{ __('Activity') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('alerts.index')" :active="request()->routeIs('alerts.*')">
+                {{ __('Alerts') }}
+                @if ($navUnreadAlertCount > 0)
+                    <span class="ms-1 px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-xs font-semibold">
+                        {{ $navUnreadAlertCount }}
+                    </span>
+                @endif
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')">
+                {{ __('Reports') }}
+            </x-responsive-nav-link>
+
+            @if ($navPermissions->canManageTeam(Auth::user()))
+                <x-responsive-nav-link :href="route('team.index')" :active="request()->routeIs('team.*')">
+                    {{ __('Team') }}
+                </x-responsive-nav-link>
+            @endif
+
+            @if ($navPermissions->canManageBilling(Auth::user()))
+                <x-responsive-nav-link :href="route('billing.index')" :active="request()->routeIs('billing.*')">
+                    {{ __('Billing') }}
+                </x-responsive-nav-link>
+            @endif
         </div>
 
         <div class="pt-4 pb-1 border-t border-gray-200">

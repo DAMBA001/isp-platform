@@ -1,18 +1,96 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AlertController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DetectedDeviceController;
+use App\Http\Controllers\AccessPointController;
+use App\Http\Controllers\ChainController;
+use App\Http\Controllers\ChainNodeController;
+use App\Http\Controllers\FaultController;
 use App\Http\Controllers\MikrotikDeviceController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ScanController;
+use App\Http\Controllers\ScanResultController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
 
+Route::get('/health', function () {
+    return response()->json([
+        'status' => 'ok',
+        'app' => config('app.name'),
+        'environment' => app()->environment(),
+        'timestamp' => now()->toISOString(),
+    ]);
+})->name('health');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
+
+    Route::get('/scans', [ScanController::class, 'index'])
+        ->name('scans.index');
+
+    Route::get('/activity', [ActivityController::class, 'index'])
+        ->name('activity.index');
+
+    Route::get('/alerts', [AlertController::class, 'index'])
+        ->name('alerts.index');
+
+    Route::post('/alerts/{alert}/read', [AlertController::class, 'markRead'])
+        ->name('alerts.read');
+
+    Route::post('/alerts/read-all', [AlertController::class, 'markAllRead'])
+        ->name('alerts.read-all');
+
+    Route::get('/billing', [BillingController::class, 'index'])
+        ->name('billing.index');
+
+    Route::get('/team', [TeamController::class, 'index'])
+        ->name('team.index');
+
+    Route::post('/team', [TeamController::class, 'store'])
+        ->name('team.store');
+
+    Route::patch('/team/{member}', [TeamController::class, 'update'])
+        ->name('team.update');
+
+    Route::delete('/team/{member}', [TeamController::class, 'destroy'])
+        ->name('team.destroy');
+
+    Route::get('/reports', [ReportController::class, 'index'])
+        ->name('reports.index');
+
+    Route::get('/reports/access-points', [ReportController::class, 'accessPoints'])
+        ->name('reports.access-points');
+
+    Route::get('/reports/access-points.csv', [ReportController::class, 'accessPointsCsv'])
+        ->name('reports.access-points.csv');
+
+    Route::get('/reports/scans', [ReportController::class, 'scans'])
+        ->name('reports.scans');
+
+    Route::get('/reports/scans.csv', [ReportController::class, 'scansCsv'])
+        ->name('reports.scans.csv');
+
+    Route::get('/reports/faults', [ReportController::class, 'faults'])
+        ->name('reports.faults');
+
+    Route::get('/reports/faults.csv', [ReportController::class, 'faultsCsv'])
+        ->name('reports.faults.csv');
+
+    Route::get('/reports/site-health', [ReportController::class, 'siteHealth'])
+        ->name('reports.site-health');
+
+    Route::get('/reports/chain-maps', [ReportController::class, 'chainMaps'])
+        ->name('reports.chain-maps');
 
     Route::get('/sites', [SiteController::class, 'index'])
         ->name('sites.index');
@@ -26,6 +104,46 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/sites/{site}', [SiteController::class, 'show'])
         ->name('sites.show');
 
+    Route::get('/access-points', [AccessPointController::class, 'index'])
+        ->name('access-points.index');
+
+    Route::get('/access-points/{accessPoint}', [AccessPointController::class, 'show'])
+        ->name('access-points.show');
+
+    Route::patch('/access-points/{accessPoint}', [AccessPointController::class, 'update'])
+        ->name('access-points.update');
+
+    Route::get('/chains', [ChainController::class, 'index'])
+        ->name('chains.index');
+
+    Route::get('/chains/create', [ChainController::class, 'create'])
+        ->name('chains.create');
+
+    Route::post('/chains', [ChainController::class, 'store'])
+        ->name('chains.store');
+
+    Route::get('/chains/{chain}', [ChainController::class, 'show'])
+        ->name('chains.show');
+
+    Route::get('/chains/{chain}/edit', [ChainController::class, 'edit'])
+        ->name('chains.edit');
+
+    Route::patch('/chains/{chain}', [ChainController::class, 'update'])
+        ->name('chains.update');
+
+    Route::post('/chains/{chain}/nodes', [ChainNodeController::class, 'store'])
+        ->name('chains.nodes.store');
+
+    Route::delete('/chains/{chain}/nodes/{chainNode}', [ChainNodeController::class, 'destroy'])
+        ->name('chains.nodes.destroy');
+
+    Route::post('/chains/{chain}/fault-check', [ChainController::class, 'faultCheck'])
+        ->middleware('throttle:macho-operational')
+        ->name('chains.fault-check');
+
+    Route::get('/faults', [FaultController::class, 'index'])
+        ->name('faults.index');
+
     Route::get('/sites/{site}/mikrotik-devices/create', [MikrotikDeviceController::class, 'create'])
         ->name('mikrotik-devices.create');
 
@@ -33,10 +151,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('mikrotik-devices.store');
 
     Route::post('/sites/{site}/mikrotik-devices/{mikrotikDevice}/test', [MikrotikDeviceController::class, 'test'])
+        ->middleware('throttle:macho-operational')
         ->name('mikrotik-devices.test');
 
     Route::post('/sites/{site}/mikrotik-devices/{mikrotikDevice}/free-scan', [MikrotikDeviceController::class, 'freeScan'])
+        ->middleware('throttle:macho-operational')
         ->name('mikrotik-devices.free-scan');
+
+    Route::patch('/sites/{site}/mikrotik-devices/{mikrotikDevice}/monitoring', [MikrotikDeviceController::class, 'updateMonitoring'])
+        ->name('mikrotik-devices.monitoring.update');
+
+    Route::get('/scan-results/{scanResult}', [ScanResultController::class, 'show'])
+        ->name('scan-results.show');
+
+    Route::post('/detected-devices/{detectedDevice}/confirm-ap', [DetectedDeviceController::class, 'confirmAsAp'])
+        ->name('detected-devices.confirm-ap');
+
+    Route::post('/detected-devices/{detectedDevice}/ignore', [DetectedDeviceController::class, 'ignore'])
+        ->name('detected-devices.ignore');
 });
 
 Route::middleware('auth')->group(function () {

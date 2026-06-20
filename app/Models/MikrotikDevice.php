@@ -25,14 +25,21 @@ class MikrotikDevice extends Model
         'status',
         'last_seen_at',
         'last_scan_at',
+        'monitoring_enabled',
+        'scan_interval_minutes',
+        'last_scheduled_scan_at',
+        'next_scheduled_scan_at',
     ];
 
     protected $casts = [
         // 'encrypted' cast = auto encrypt on save, auto decrypt on read
         // The database stores ciphertext. Your code sees plain text.
         'encrypted_password' => 'encrypted',
+        'monitoring_enabled' => 'boolean',
         'last_seen_at'       => 'datetime',
         'last_scan_at'       => 'datetime',
+        'last_scheduled_scan_at' => 'datetime',
+        'next_scheduled_scan_at' => 'datetime',
     ];
 
     // ── RELATIONSHIPS ──────────────────────────────────────────

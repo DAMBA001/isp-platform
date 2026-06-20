@@ -3,6 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Site;
+use App\Models\ScanResult;
+use App\Services\OnboardingService;
+use App\Services\PlanLimitService;
+use App\Services\RolePermissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,13 +26,17 @@ class SiteController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request, RolePermissionService $permissions): View
     {
+        $permissions->ensureCanManageOperationalData($request->user());
+
         return view('sites.create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, PlanLimitService $planLimits, RolePermissionService $permissions): RedirectResponse
     {
+        $permissions->ensureCanManageOperationalData($request->user());
+
         $account = $request->user()->account;
 
         $request->validate([
@@ -36,6 +44,12 @@ class SiteController extends Controller
             'location' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
         ]);
+
+        if (! $planLimits->canCreateSite($account)) {
+            return back()
+                ->withInput()
+                ->with('error', 'You have reached your plan site limit. Upgrade from Billing to add more sites.');
+        }
 
         Site::create([
             'account_id' => $account->id,
@@ -50,14 +64,35 @@ class SiteController extends Controller
             ->with('success', 'Site created successfully.');
     }
 
-    public function show(Request $request, Site $site): View
+    public function show(Request $request, Site $site, OnboardingService $onboarding, PlanLimitService $planLimits): View
     {
         $this->authorizeSite($request, $site);
 
-        $site->load(['mikrotikDevices', 'chains', 'accessPoints']);
+        $site->load([
+            'mikrotikDevices',
+            'chains.mikrotikDevice',
+            'chains.nodes.accessPoint',
+            'chains.latestFaultDetection.firstMissingAp',
+            'accessPoints',
+        ]);
+        $siteSetupProgress = $onboarding->siteSetupProgress($site);
+
+        $recentScans = ScanResult::where('account_id', $request->user()->account_id)
+            ->where('site_id', $site->id)
+            ->with('mikrotikDevice')
+            ->withCount([
+                'detectedDevices',
+                'faultDetections',
+            ])
+            ->latest()
+            ->limit(5)
+            ->get();
 
         return view('sites.show', [
             'site' => $site,
+            'siteSetupProgress' => $siteSetupProgress,
+            'recentScans' => $recentScans,
+            'continuousMonitoringAllowed' => $planLimits->canUseContinuousMonitoring($request->user()->account),
         ]);
     }
 

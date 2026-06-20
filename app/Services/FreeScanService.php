@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DetectedDevice;
+use App\Models\Event;
 use App\Models\FreeScanAttempt;
 use App\Models\GatewayHealth;
 use App\Models\MikrotikDevice;
@@ -16,22 +17,28 @@ class FreeScanService
 {
     public function run(Request $request, MikrotikDevice $device): array
     {
-        $mode = env('MIKROTIK_SCANNER_MODE', 'mock');
+        $mode = config('services.mikrotik.scanner_mode', 'mock');
 
         if ($mode === 'mock') {
             $scanData = $this->mockScanData($device);
         } else {
-            return [
-                'success' => false,
-                'message' => 'Real scanner mode is not connected yet. Use MIKROTIK_SCANNER_MODE=mock for now.',
-            ];
+            $scanData = app(MikrotikScannerService::class)->scanForAps($device);
+
+            if (! ($scanData['success'] ?? false)) {
+                return [
+                    'success' => false,
+                    'message' => $scanData['message'] ?? 'Real MikroTik scanner failed. Check connection settings and try again.',
+                ];
+            }
         }
 
-        return DB::transaction(function () use ($request, $device, $scanData) {
+        return DB::transaction(function () use ($request, $device, $scanData, $mode) {
             $gatewayMac = $scanData['fingerprint']['gateway_mac'];
             $fingerprintHash = $scanData['fingerprint']['fingerprint_hash'];
 
-            $fingerprint = MikrotikFingerprint::where('gateway_mac', $gatewayMac)->first();
+            $fingerprint = MikrotikFingerprint::where('gateway_mac', $gatewayMac)
+                ->lockForUpdate()
+                ->first();
 
             if ($fingerprint && $fingerprint->free_scan_used) {
                 FreeScanAttempt::create([
@@ -50,9 +57,24 @@ class FreeScanService
                     ],
                 ]);
 
+                $event = Event::log(
+                    $device->account_id,
+                    $device->site_id,
+                    'free_scan_blocked',
+                    'warning',
+                    'AP scan blocked',
+                    'This MikroTik has already used its free scan.',
+                    $device->id,
+                    'MikrotikDevice',
+                    $device->id
+                );
+
+                app(AlertService::class)->createFromEvent($event);
+
                 return [
                     'success' => false,
                     'message' => 'This MikroTik has already used its free scan. Subscribe to continue monitoring.',
+                    'alert_created' => true,
                 ];
             }
 
@@ -171,15 +193,31 @@ class FreeScanService
                 'last_scan_at' => now(),
             ]);
 
+            app(FaultDetectionService::class)->detectForScan($scanResult);
+
+            Event::log(
+                $device->account_id,
+                $device->site_id,
+                'ap_scan_completed',
+                'info',
+                'AP scan completed',
+                'Scan detected ' . count($scanData['detected_devices']) . ' devices from ' . $device->name . '.',
+                $device->id,
+                'ScanResult',
+                $scanResult->id
+            );
+
             return [
                 'success' => true,
-                'message' => 'Free scan completed successfully. Mock MikroTik data was saved.',
+                'message' => $mode === 'mock'
+                    ? 'Free scan completed successfully. Mock MikroTik data was saved.'
+                    : 'Free scan completed successfully. Real MikroTik read-only data was saved.',
                 'scan_result_id' => $scanResult->id,
             ];
         });
     }
 
-    private function mockScanData(MikrotikDevice $device): array
+    public function mockScanData(MikrotikDevice $device): array
     {
         $lastHex = strtoupper(str_pad(dechex($device->id), 2, '0', STR_PAD_LEFT));
 

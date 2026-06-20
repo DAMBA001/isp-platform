@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'mikrotik' => [
+        'scanner_mode' => env('MIKROTIK_SCANNER_MODE', 'mock'),
+        'python_binary' => env('PYTHON_BINARY', 'python'),
+    ],
+
 ];

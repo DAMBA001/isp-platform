@@ -1,6 +1,12 @@
 <x-app-layout>
+    @php
+        $rolePermissions = app(\App\Services\RolePermissionService::class);
+        $canManageOperationalData = $rolePermissions->canManageOperationalData(auth()->user());
+        $canRunOperationalActions = $rolePermissions->canRunOperationalActions(auth()->user());
+    @endphp
+
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                     {{ $site->name }}
@@ -16,10 +22,12 @@
                     Back to Sites
                 </a>
 
-                <a href="{{ route('mikrotik-devices.create', $site) }}"
-                   class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                    Add MikroTik
-                </a>
+                @if ($canManageOperationalData)
+                    <a href="{{ route('mikrotik-devices.create', $site) }}"
+                       class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                        Add MikroTik
+                    </a>
+                @endif
             </div>
         </div>
     </x-slot>
@@ -28,13 +36,13 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
             @if (session('success'))
-                <div class="mb-4 p-4 bg-green-100 text-green-800 rounded-md">
+                <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-md">
                     {{ session('success') }}
                 </div>
             @endif
 
             @if (session('error'))
-                <div class="mb-4 p-4 bg-red-100 text-red-800 rounded-md">
+                <div class="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-md">
                     {{ session('error') }}
                 </div>
             @endif
@@ -45,44 +53,111 @@
                     <p class="text-3xl font-bold">{{ $site->mikrotikDevices->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm">
+                <a href="{{ route('access-points.index', ['site' => $site->id]) }}"
+                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block">
                     <p class="text-sm text-gray-500">Confirmed APs</p>
                     <p class="text-3xl font-bold">{{ $site->accessPoints->count() }}</p>
-                </div>
+                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Open AP inventory -></p>
+                </a>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm">
+                <a href="{{ route('chains.index', ['site' => $site->id]) }}"
+                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block">
                     <p class="text-sm text-gray-500">Chains</p>
                     <p class="text-3xl font-bold">{{ $site->chains->count() }}</p>
+                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Open chains -></p>
+                </a>
+            </div>
+
+            <div class="bg-white shadow-sm sm:rounded-lg mb-6 border border-gray-100">
+                <div class="p-6">
+                    <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                        <div>
+                                <h3 class="text-lg font-bold text-gray-900">Site Setup Status</h3>
+                                <p class="mt-1 text-sm text-gray-500">
+                                    {{ $siteSetupProgress['completed'] }}/{{ $siteSetupProgress['total'] }} complete for this site.
+                            </p>
+                        </div>
+
+                        <div class="md:text-right">
+                            <p class="text-3xl font-bold text-gray-900">{{ $siteSetupProgress['percentage'] }}%</p>
+                            <a href="{{ $siteSetupProgress['next_action']['url'] }}"
+                               class="mt-1 inline-block text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
+                                {{ $siteSetupProgress['next_action']['action'] }}
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-indigo-600 rounded-full"
+                             style="width: {{ $siteSetupProgress['percentage'] }}%"></div>
+                    </div>
+
+                    <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3">
+                        @foreach ($siteSetupProgress['steps'] as $step)
+                            <a href="{{ $step['url'] }}"
+                               class="flex items-center justify-between gap-3 p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                                <span class="font-semibold text-gray-900">{{ $step['label'] }}</span>
+
+                                @if ($step['completed'])
+                                    <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">
+                                        Completed
+                                    </span>
+                                @else
+                                    <span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-semibold">
+                                        Pending
+                                    </span>
+                                @endif
+                            </a>
+                        @endforeach
+                    </div>
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden">
+            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>
                             <h3 class="text-lg font-bold text-gray-900">MikroTik Gateways</h3>
                             <p class="text-sm text-gray-500">
-                                Add the MikroTik gateway used by this site.
+                                Test Connection checks whether a MikroTik is reachable. Scan for APs detects access points and connected devices.
                             </p>
                         </div>
 
-                        <a href="{{ route('mikrotik-devices.create', $site) }}"
-                           class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                            Add MikroTik
-                        </a>
+                        <div class="flex gap-2">
+                            @if ($canRunOperationalActions && $site->mikrotikDevices->count() > 0)
+                                <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $site->mikrotikDevices->first()]) }}">
+                                    @csrf
+
+                                    <button type="submit"
+                                            class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                        Scan for APs
+                                    </button>
+                                </form>
+                            @endif
+
+                            @if ($canManageOperationalData)
+                                <a href="{{ route('mikrotik-devices.create', $site) }}"
+                                   class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                                    Add MikroTik
+                                </a>
+                            @endif
+                        </div>
                     </div>
 
                     @if ($site->mikrotikDevices->count() === 0)
-                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg">
+                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg bg-gray-50">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Next action</p>
                             <h4 class="font-semibold text-gray-900">No MikroTik added yet</h4>
                             <p class="text-gray-500 mt-2">
-                                Add your main MikroTik gateway before running scans.
+                                Add your main MikroTik gateway, then use Test Connection before running Scan for APs.
                             </p>
 
-                            <a href="{{ route('mikrotik-devices.create', $site) }}"
-                               class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                                Add First MikroTik
-                            </a>
+                            @if ($canManageOperationalData)
+                                <a href="{{ route('mikrotik-devices.create', $site) }}"
+                                   class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                    Add First MikroTik
+                                </a>
+                            @endif
                         </div>
                     @else
                         <div class="overflow-x-auto">
@@ -90,11 +165,12 @@
                                 <thead>
                                 <tr class="border-b">
                                     <th class="text-left py-3">Name</th>
+                                    <th class="text-left py-3">Actions</th>
                                     <th class="text-left py-3">Host</th>
                                     <th class="text-left py-3">Connection</th>
                                     <th class="text-left py-3">Status</th>
+                                    <th class="text-left py-3">Monitoring</th>
                                     <th class="text-left py-3">Last Scan</th>
-                                    <th class="text-right py-3">Action</th>
                                 </tr>
                                 </thead>
 
@@ -102,6 +178,32 @@
                                 @foreach ($site->mikrotikDevices as $device)
                                     <tr class="border-b">
                                         <td class="py-3 font-semibold">{{ $device->name }}</td>
+
+                                        <td class="py-3">
+                                            @if ($canRunOperationalActions)
+                                                <div class="flex gap-2">
+                                                    <form method="POST" action="{{ route('mikrotik-devices.test', [$site, $device]) }}">
+                                                        @csrf
+
+                                                    <button type="submit"
+                                                            class="px-3 py-2 bg-gray-900 text-white rounded-md text-xs font-semibold hover:bg-black">
+                                                        Test Connection
+                                                    </button>
+                                                    </form>
+
+                                                    <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $device]) }}">
+                                                        @csrf
+
+                                                    <button type="submit"
+                                                            class="px-3 py-2 bg-indigo-600 text-white rounded-md text-xs font-semibold hover:bg-indigo-700">
+                                                        Scan for APs
+                                                    </button>
+                                                    </form>
+                                                </div>
+                                            @else
+                                                <span class="text-xs text-gray-500">Read only</span>
+                                            @endif
+                                        </td>
 
                                         <td class="py-3">
                                             {{ $device->host }}:{{ $device->ssh_port }}
@@ -127,30 +229,298 @@
                                             @endif
                                         </td>
 
+                                        <td class="py-3 min-w-72">
+                                            <div class="space-y-2">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    @if ($device->monitoring_enabled)
+                                                        <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">
+                                                            Enabled
+                                                        </span>
+                                                    @else
+                                                        <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-semibold">
+                                                            Disabled
+                                                        </span>
+                                                    @endif
+
+                                                    <span class="text-xs text-gray-500">
+                                                        Every {{ $device->scan_interval_minutes ?? 60 }} minutes
+                                                    </span>
+                                                </div>
+
+                                                <p class="text-xs text-gray-500">
+                                                    Next: {{ $device->next_scheduled_scan_at ? $device->next_scheduled_scan_at->diffForHumans() : 'Not scheduled' }}
+                                                </p>
+
+                                                @if (! $canManageOperationalData)
+                                                    <span class="text-xs text-gray-500">Owner/admin only</span>
+                                                @elseif (! $continuousMonitoringAllowed)
+                                                    <a href="{{ route('billing.index') }}"
+                                                       class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                        Upgrade to enable monitoring
+                                                    </a>
+                                                @else
+                                                    <div class="flex flex-wrap gap-2">
+                                                        @if ($device->monitoring_enabled)
+                                                            <form method="POST" action="{{ route('mikrotik-devices.monitoring.update', [$site, $device]) }}">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="monitoring_action" value="disable">
+
+                                                                <button type="submit"
+                                                                        class="px-3 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-xs font-semibold hover:bg-gray-200">
+                                                                    Disable
+                                                                </button>
+                                                            </form>
+                                                        @else
+                                                            <form method="POST" action="{{ route('mikrotik-devices.monitoring.update', [$site, $device]) }}">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="monitoring_action" value="enable">
+                                                                <input type="hidden" name="scan_interval_minutes" value="{{ $device->scan_interval_minutes ?? 60 }}">
+
+                                                                <button type="submit"
+                                                                        class="px-3 py-2 bg-green-600 text-white rounded-md text-xs font-semibold hover:bg-green-700">
+                                                                    Enable
+                                                                </button>
+                                                            </form>
+                                                        @endif
+
+                                                        <form method="POST" action="{{ route('mikrotik-devices.monitoring.update', [$site, $device]) }}" class="flex gap-2">
+                                                            @csrf
+                                                            @method('PATCH')
+                                                            <input type="hidden" name="monitoring_action" value="update_interval">
+
+                                                            <select name="scan_interval_minutes"
+                                                                    class="border-gray-300 rounded-md text-xs">
+                                                                @foreach ([15 => '15 min', 30 => '30 min', 60 => '60 min', 360 => '6 hours', 720 => '12 hours', 1440 => '24 hours'] as $minutes => $label)
+                                                                    <option value="{{ $minutes }}" @selected((int) ($device->scan_interval_minutes ?? 60) === $minutes)>
+                                                                        {{ $label }}
+                                                                    </option>
+                                                                @endforeach
+                                                            </select>
+
+                                                            <button type="submit"
+                                                                    class="px-3 py-2 bg-gray-900 text-white rounded-md text-xs font-semibold hover:bg-black">
+                                                                Update
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </td>
+
                                         <td class="py-3">
                                             {{ $device->last_scan_at ? $device->last_scan_at->diffForHumans() : 'Never' }}
                                         </td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mt-6 border border-gray-100">
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900">AP Chains</h3>
+                            <p class="text-sm text-gray-500">
+                                Arrange confirmed APs in upstream/downstream order so Fault Check can locate likely break points.
+                            </p>
+                        </div>
+
+                        @if ($canRunOperationalActions)
+                            <a href="{{ route('chains.create', ['site' => $site->id]) }}"
+                               class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                Create Chain
+                            </a>
+                        @endif
+                    </div>
+
+                    @if ($site->chains->count() === 0)
+                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg bg-gray-50">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Chain Builder</p>
+                            <h4 class="font-semibold text-gray-900">No chains yet</h4>
+                            <p class="text-gray-500 mt-2">
+                                Confirm APs from a scan result, create a chain, then run Fault Check to analyze the likely break point.
+                            </p>
+
+                            @if ($canRunOperationalActions)
+                                <a href="{{ route('chains.create', ['site' => $site->id]) }}"
+                                   class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                    Create Chain
+                                </a>
+                            @endif
+                        </div>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-sm">
+                                <thead>
+                                <tr class="border-b">
+                                    <th class="text-left py-3">Chain</th>
+                                    <th class="text-left py-3">Source MikroTik</th>
+                                    <th class="text-left py-3">APs</th>
+                                    <th class="text-left py-3">Status</th>
+                                    <th class="text-right py-3">Actions</th>
+                                </tr>
+                                </thead>
+
+                                <tbody>
+                                @foreach ($site->chains as $chain)
+                                    <tr class="border-b">
+                                        <td class="py-3 font-semibold">{{ $chain->name }}</td>
+
+                                        <td class="py-3">{{ $chain->mikrotikDevice?->name ?? 'N/A' }}</td>
+
+                                        <td class="py-3">{{ $chain->nodes->count() }}</td>
+
+                                        <td class="py-3">
+                                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
+                                                {{ ucfirst($chain->status) }}
+                                            </span>
+                                        </td>
 
                                         <td class="py-3 text-right">
-                                            <div class="flex justify-end gap-2">
-                                                <form method="POST" action="{{ route('mikrotik-devices.test', [$site, $device]) }}">
-                                                    @csrf
+                                            <div class="flex justify-end gap-3">
+                                                <a href="{{ route('chains.show', $chain) }}"
+                                                   class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                    View
+                                                </a>
 
-                                                    <button type="submit"
-                                                            class="px-3 py-2 bg-gray-900 text-white rounded-md text-xs font-semibold hover:bg-black">
-                                                        Test Connection
-                                                    </button>
-                                                </form>
-
-                                                <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $device]) }}">
-                                                    @csrf
-
-                                                    <button type="submit"
-                                                            class="px-3 py-2 bg-indigo-600 text-white rounded-md text-xs font-semibold hover:bg-indigo-700">
-                                                        Run Free Scan
-                                                    </button>
-                                                </form>
+                                                @if ($canRunOperationalActions)
+                                                    <a href="{{ route('chains.edit', $chain) }}"
+                                                       class="text-gray-700 hover:text-gray-900 font-semibold">
+                                                        Edit
+                                                    </a>
+                                                @endif
                                             </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            @if ($site->chains->count() > 0)
+                <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mt-6 border border-gray-100">
+                    <div class="p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-900">AP Chains Overview</h3>
+                                <p class="text-sm text-gray-500">
+                                    Compact network map previews for this site.
+                                </p>
+                            </div>
+
+                            <a href="{{ route('chains.index', ['site' => $site->id]) }}"
+                               class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
+                                View all chains
+                            </a>
+                        </div>
+
+                        <div class="space-y-5">
+                            @foreach ($site->chains as $chain)
+                                <div class="border border-gray-200 rounded-lg p-4">
+                                    <div class="flex items-center justify-between gap-4 mb-4">
+                                        <div>
+                                            <h4 class="font-bold text-gray-900">{{ $chain->name }}</h4>
+                                            <p class="text-sm text-gray-500">
+                                                Source: {{ $chain->mikrotikDevice?->name ?? 'N/A' }}
+                                            </p>
+                                        </div>
+
+                                        <a href="{{ route('chains.show', $chain) }}"
+                                           class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
+                                            Open map
+                                        </a>
+                                    </div>
+
+                                    @include('chains.partials.map', [
+                                        'chain' => $chain,
+                                        'latestFaultDetection' => $chain->latestFaultDetection,
+                                        'compact' => true,
+                                    ])
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mt-6 border border-gray-100">
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900">Recent Scans</h3>
+                            <p class="text-sm text-gray-500">
+                                Latest scan results for this site.
+                            </p>
+                        </div>
+
+                        <a href="{{ route('scans.index') }}"
+                           class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
+                            View all scans
+                        </a>
+                    </div>
+
+                    @if ($recentScans->count() === 0)
+                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Scan history</p>
+                            <h4 class="font-semibold text-gray-900">No scans have been run for this site yet</h4>
+                            <p class="text-gray-500 mt-2">
+                                Add and test a MikroTik gateway, then run Scan for APs to discover likely access points and connected devices.
+                            </p>
+
+                            @if ($canRunOperationalActions && $site->mikrotikDevices->count() > 0)
+                                <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $site->mikrotikDevices->first()]) }}" class="mt-4">
+                                    @csrf
+
+                                    <button type="submit"
+                                            class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                        Scan for APs
+                                    </button>
+                                </form>
+                            @elseif ($canManageOperationalData)
+                                <a href="{{ route('mikrotik-devices.create', $site) }}"
+                                   class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                    Add MikroTik
+                                </a>
+                            @endif
+                        </div>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full text-sm">
+                                <thead>
+                                <tr class="border-b">
+                                    <th class="text-left py-3">Scan</th>
+                                    <th class="text-left py-3">MikroTik</th>
+                                    <th class="text-left py-3">Status</th>
+                                    <th class="text-left py-3">Devices</th>
+                                    <th class="text-left py-3">Faults</th>
+                                    <th class="text-left py-3">Started</th>
+                                    <th class="text-right py-3">Action</th>
+                                </tr>
+                                </thead>
+
+                                <tbody>
+                                @foreach ($recentScans as $scan)
+                                    <tr class="border-b">
+                                        <td class="py-3 font-semibold">#{{ $scan->id }}</td>
+                                        <td class="py-3">{{ $scan->mikrotikDevice?->name ?? 'N/A' }}</td>
+                                        <td class="py-3">{{ ucfirst($scan->scan_status) }}</td>
+                                        <td class="py-3">{{ $scan->detected_devices_count }}</td>
+                                        <td class="py-3">{{ $scan->fault_detections_count }}</td>
+                                        <td class="py-3">{{ $scan->started_at?->diffForHumans() ?? 'N/A' }}</td>
+                                        <td class="py-3 text-right">
+                                            <a href="{{ route('scan-results.show', $scan) }}"
+                                               class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                View result
+                                            </a>
                                         </td>
                                     </tr>
                                 @endforeach

@@ -13,10 +13,17 @@ class Event extends Model
         'mikrotik_device_id',
         'event_type',
         'severity',
+        'is_alert',
+        'read_at',
         'title',
         'message',
         'related_type',
         'related_id',
+    ];
+
+    protected $casts = [
+        'is_alert' => 'boolean',
+        'read_at' => 'datetime',
     ];
 
     // ── RELATIONSHIPS ──────────────────────────────────────────
@@ -41,6 +48,16 @@ class Event extends Model
     public function scopeCritical($query)
     {
         return $query->where('severity', 'critical');
+    }
+
+    public function scopeAlerts($query)
+    {
+        return $query->where('is_alert', true);
+    }
+
+    public function scopeUnread($query)
+    {
+        return $query->whereNull('read_at');
     }
 
     public function scopeForAccount($query, int $accountId)
@@ -74,6 +91,8 @@ class Event extends Model
             'mikrotik_device_id' => $mikrotikDeviceId,
             'event_type'         => $eventType,
             'severity'           => $severity,
+            'is_alert'           => false,
+            'read_at'            => null,
             'title'              => $title,
             'message'            => $message,
             'related_type'       => $relatedType,

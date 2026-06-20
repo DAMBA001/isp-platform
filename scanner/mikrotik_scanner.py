@@ -135,15 +135,24 @@ def main():
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", required=True, type=int)
     parser.add_argument("--username", required=True)
-    parser.add_argument("--password", required=True)
+    parser.add_argument("--password-stdin", action="store_true")
 
     args = parser.parse_args()
+    password = sys.stdin.read() if args.password_stdin else None
+
+    if password is None:
+        print(json.dumps({
+            "success": False,
+            "error": "Password must be provided through stdin.",
+            "stage": "arguments"
+        }))
+        sys.exit(1)
 
     result = scan_mikrotik(
         host=args.host,
         port=args.port,
         username=args.username,
-        password=args.password,
+        password=password,
     )
 
     print(json.dumps(result))

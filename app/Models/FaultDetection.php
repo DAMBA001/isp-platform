@@ -34,6 +34,16 @@ class FaultDetection extends Model
         return $this->belongsTo(ScanResult::class);
     }
 
+    public function site(): BelongsTo
+    {
+        return $this->belongsTo(Site::class);
+    }
+
+    public function mikrotikDevice(): BelongsTo
+    {
+        return $this->belongsTo(MikrotikDevice::class);
+    }
+
     public function chain(): BelongsTo
     {
         return $this->belongsTo(Chain::class);

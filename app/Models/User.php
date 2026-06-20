@@ -62,10 +62,13 @@ class User extends Authenticatable
      */
     public function hasRole(string|array $role): bool
     {
+        $currentRole = $this->role ?: 'owner';
+
         if (is_array($role)) {
-            return in_array($this->role, $role);
+            return in_array($currentRole, $role);
         }
-        return $this->role === $role;
+
+        return $currentRole === $role;
     }
 
     /**

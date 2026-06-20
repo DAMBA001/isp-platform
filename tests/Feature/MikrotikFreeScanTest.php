@@ -89,7 +89,9 @@ class MikrotikFreeScanTest extends TestCase
         $response1 = $this->actingAs($user)
             ->post(route('mikrotik-devices.free-scan', [$site, $device]));
 
-        $response1->assertRedirect(route('sites.show', $site));
+        $scanResult = ScanResult::firstOrFail();
+
+        $response1->assertRedirect(route('scan-results.show', $scanResult));
         $response1->assertSessionHas('success');
 
         $this->assertDatabaseCount('scan_results', 1);
