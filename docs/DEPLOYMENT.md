@@ -69,6 +69,24 @@ php artisan db:seed --class=PlanSeeder --force
 
 Do not run `migrate:fresh` in production.
 
+## Demo Data
+
+MACHO APP includes a local/sandbox demo account command:
+
+```bash
+php artisan macho:seed-demo
+```
+
+Do not seed demo data on production unless you are intentionally preparing a sandbox or sales demo environment. The demo account uses fictional data and a known password for easy walkthroughs.
+
+To remove only the demo account in non-production:
+
+```bash
+php artisan macho:reset-demo
+```
+
+In production, the reset command refuses to run unless `--force` is supplied.
+
 ## Storage, Cache, and Assets
 
 ```bash

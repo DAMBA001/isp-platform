@@ -1,11 +1,27 @@
 <?php
 
+use App\Models\Account;
+use App\Models\AccessPoint;
+use App\Models\Chain;
+use App\Models\ChainNode;
+use App\Models\DetectedDevice;
+use App\Models\Event;
+use App\Models\FaultDetection;
+use App\Models\FreeScanAttempt;
+use App\Models\GatewayHealth;
+use App\Models\MikrotikDevice;
+use App\Models\MikrotikFingerprint;
+use App\Models\Plan;
+use App\Models\ScanResult;
+use App\Models\Site;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\MonitoringService;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
-use App\Services\MonitoringService;
-use App\Models\Plan;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -20,6 +36,78 @@ Artisan::command('macho:run-monitoring-scans', function (MonitoringService $moni
         . ', skipped: ' . $summary['skipped'] . '.'
     );
 })->purpose('Run due MACHO APP continuous monitoring scans');
+
+Artisan::command('macho:seed-demo', function () {
+    $this->call('db:seed', [
+        '--class' => DemoDataSeeder::class,
+        '--force' => true,
+    ]);
+
+    $this->newLine();
+    $this->info('MACHO APP demo data is ready.');
+    $this->line('Login: ' . DemoDataSeeder::DEMO_EMAIL);
+    $this->line('Password: password');
+    $this->newLine();
+    $this->line('Open these demo pages:');
+    foreach (['/dashboard', '/sites', '/access-points', '/chains', '/faults', '/alerts', '/reports'] as $path) {
+        $this->line(' - ' . url($path));
+    }
+
+    return 0;
+})->purpose('Seed the safe MACHO APP demo account and showcase data');
+
+Artisan::command('macho:reset-demo {--force : Allow reset in production}', function () {
+    if (app()->environment('production') && ! $this->option('force')) {
+        $this->error('Refusing to reset demo data in production without --force.');
+
+        return 1;
+    }
+
+    $demoUser = User::where('email', DemoDataSeeder::DEMO_EMAIL)->first();
+    $account = $demoUser?->account ?: Account::where('email', DemoDataSeeder::DEMO_EMAIL)
+        ->orWhere('company_name', DemoDataSeeder::DEMO_COMPANY)
+        ->first();
+
+    if (! $account) {
+        $this->info('No demo account found. Deleted 0 records.');
+
+        return 0;
+    }
+
+    $accountId = $account->id;
+    $siteIds = Site::where('account_id', $accountId)->pluck('id');
+    $scanIds = ScanResult::where('account_id', $accountId)->pluck('id');
+    $chainIds = Chain::where('account_id', $accountId)->pluck('id');
+    $gatewayIds = MikrotikDevice::where('account_id', $accountId)->pluck('id');
+    $fingerprintIds = MikrotikFingerprint::whereIn('first_mikrotik_device_id', $gatewayIds)->pluck('id');
+
+    $deleted = [
+        'events' => Event::where('account_id', $accountId)->delete(),
+        'fault_detections' => FaultDetection::where('account_id', $accountId)->delete(),
+        'chain_nodes' => ChainNode::where('account_id', $accountId)->orWhereIn('chain_id', $chainIds)->delete(),
+        'chains' => Chain::where('account_id', $accountId)->delete(),
+        'detected_devices' => DetectedDevice::where('account_id', $accountId)->orWhereIn('scan_result_id', $scanIds)->delete(),
+        'gateway_health' => GatewayHealth::where('account_id', $accountId)->orWhereIn('scan_result_id', $scanIds)->delete(),
+        'free_scan_attempts' => FreeScanAttempt::where('account_id', $accountId)->delete(),
+        'scan_results' => ScanResult::where('account_id', $accountId)->delete(),
+        'access_points' => AccessPoint::where('account_id', $accountId)->delete(),
+        'mikrotik_fingerprints' => MikrotikFingerprint::whereIn('id', $fingerprintIds)->delete(),
+        'mikrotik_devices' => MikrotikDevice::where('account_id', $accountId)->delete(),
+        'sites' => Site::whereIn('id', $siteIds)->delete(),
+        'subscriptions' => Subscription::where('account_id', $accountId)->delete(),
+        'users' => User::where('account_id', $accountId)
+            ->where('email', DemoDataSeeder::DEMO_EMAIL)
+            ->delete(),
+    ];
+
+    $deleted['accounts'] = Account::whereKey($accountId)->delete();
+
+    foreach ($deleted as $table => $count) {
+        $this->line($table . ': deleted ' . $count);
+    }
+
+    return 0;
+})->purpose('Reset only the MACHO APP demo account data');
 
 Artisan::command('macho:check', function () {
     $failures = 0;

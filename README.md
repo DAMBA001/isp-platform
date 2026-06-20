@@ -90,6 +90,39 @@ Focused examples:
 /c/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe artisan test tests/Feature/ReportTest.php
 ```
 
+## Demo Mode
+
+For local testing or an MVP walkthrough, seed the safe demo account:
+
+```bash
+/c/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe artisan macho:seed-demo
+```
+
+Demo login:
+
+- Email: `demo@macho.test`
+- Password: `password`
+
+Pages to review:
+
+- `/dashboard`
+- `/sites`
+- `/access-points`
+- `/chains`
+- `/faults`
+- `/alerts`
+- `/reports`
+
+Demo data is for local/testing/sandbox use only. It creates a fictional company, demo gateways, AP chains, scans, alerts, reports, and fault detections.
+
+To remove only the demo account and demo-owned records:
+
+```bash
+/c/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe artisan macho:reset-demo
+```
+
+The reset command targets only `demo@macho.test` / `Makarios Fastnet Demo`.
+
 ## Deployment
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
