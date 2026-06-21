@@ -1,23 +1,24 @@
 <x-app-layout>
     <x-slot name="header">
         <div>
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                Add MikroTik Gateway
-            </h2>
-            <p class="text-sm text-gray-500 mt-1">
-                Site: {{ $site->name }}
-            </p>
+                <p class="macho-section-title text-cyan-300">Gateway setup</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
+                    Add MikroTik Gateway
+                </h2>
+                <p class="mt-2 text-sm">
+                    Site: {{ $site->name }}
+                </p>
         </div>
     </x-slot>
 
     <div class="py-8">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
 
-            <div class="mb-4 p-4 bg-yellow-50 text-yellow-800 rounded-md text-sm">
-                MACHO APP will store the MikroTik password encrypted. For production, use a separate read-only MikroTik user where possible.
+            <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">
+                Use read-only MikroTik credentials. MACHO APP stores the password encrypted and only runs approved read-only scanner commands.
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg">
+            <div class="macho-card">
                 <div class="p-6">
                     <form method="POST" action="{{ route('mikrotik-devices.store', $site) }}">
                         @csrf

@@ -7,16 +7,17 @@
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Scan analysis</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Scan Result
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Site: {{ $site->name }} | MikroTik: {{ $device->name }} | Scan for APs detects access points and connected devices.
                 </p>
             </div>
 
             <a href="{{ route('sites.show', $site) }}"
-               class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+               class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                 Back to Site
             </a>
         </div>
@@ -38,32 +39,32 @@
             @endif
 
             <div class="mb-3">
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Gateway Health</h3>
+                <h3 class="macho-section-title">Gateway Health</h3>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Gateway Status</p>
                     <p class="text-2xl font-bold text-green-700">
                         {{ ucfirst($gatewayHealth?->status ?? 'unknown') }}
                     </p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">CPU Usage</p>
                     <p class="text-2xl font-bold text-gray-900">
                         {{ $gatewayHealth?->cpu_usage_percent ?? 0 }}%
                     </p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Memory Used</p>
                     <p class="text-2xl font-bold text-gray-900">
                         {{ $gatewayHealth?->memory_used_percent ?? 0 }}%
                     </p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Uptime</p>
                     <p class="text-2xl font-bold text-gray-900">
                         {{ $gatewayHealth?->uptime ?? 'N/A' }}
@@ -72,28 +73,28 @@
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Detected Devices</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $detectedDevices->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Likely APs</p>
                     <p class="text-3xl font-bold text-indigo-700">{{ $likelyAps->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Client Devices</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $clients->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Scan Type</p>
                     <p class="text-xl font-bold text-gray-900">{{ strtoupper($scanResult->scan_type) }}</p>
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mb-6 border border-gray-100">
+            <div class="macho-card overflow-hidden mb-6">
                 <div class="p-6">
                     <h3 class="text-lg font-bold text-gray-900 mb-4">Gateway Details</h3>
 
@@ -131,7 +132,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mb-6 border border-gray-100">
+            <div class="macho-card overflow-hidden mb-6">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>
@@ -172,13 +173,9 @@
 
                                         <td class="py-3">
                                             @if ($faultDetection->fault_type === 'healthy')
-                                                <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs">
-                                                    Healthy
-                                                </span>
+                                                <x-ui.status-badge status="healthy" />
                                             @else
-                                                <span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs">
-                                                    {{ ucfirst(str_replace('_', ' ', $faultDetection->fault_type)) }}
-                                                </span>
+                                                <x-ui.status-badge :status="$faultDetection->fault_type" />
                                             @endif
                                         </td>
 
@@ -205,7 +202,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>

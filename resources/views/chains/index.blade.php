@@ -7,10 +7,11 @@
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Topology paths</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Chains
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Ordered AP paths{{ $site ? ' for ' . $site->name : '' }} from MikroTik gateway outward.
                 </p>
             </div>
@@ -18,14 +19,14 @@
             <div class="flex gap-2">
                 @if ($site)
                     <a href="{{ route('sites.show', $site) }}"
-                       class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                       class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                         Back to Site
                     </a>
                 @endif
 
                 @if ($canRunOperationalActions)
                     <a href="{{ route('chains.create', $site ? ['site' => $site->id] : []) }}"
-                       class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                       class="macho-primary-action">
                         Create Chain
                     </a>
                 @endif
@@ -42,27 +43,24 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     @if ($chains->count() === 0)
-                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg bg-gray-50">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Chain Builder</p>
-                            <h3 class="font-semibold text-gray-900">No chains yet</h3>
-                            <p class="text-gray-500 mt-2">
-                                Confirm APs from a scan result, then create a chain in upstream/downstream order for Fault Check.
-                            </p>
-
-                            @if ($canRunOperationalActions)
-                                <a href="{{ route('chains.create') }}"
-                                   class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                                    Create First Chain
-                                </a>
-                            @endif
-                        </div>
+                        @if ($canRunOperationalActions)
+                            <x-ui.empty-state
+                                title="No chains yet"
+                                message="Confirm APs from a scan result, then create a chain in upstream/downstream order for Fault Check."
+                                action="Create First Chain"
+                                :href="route('chains.create')" />
+                        @else
+                            <x-ui.empty-state
+                                title="No chains yet"
+                                message="Confirm APs from a scan result, then ask an operator to create the first path." />
+                        @endif
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="macho-table overflow-x-auto">
                             <table class="min-w-full text-sm">
-                                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                <thead class="bg-slate-50">
                                 <tr class="border-b">
                                     <th class="text-left py-3">Chain</th>
                                     <th class="text-left py-3">Site</th>
@@ -90,9 +88,7 @@
                                         <td class="py-3">{{ $chain->nodes_count }}</td>
 
                                         <td class="py-3">
-                                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
-                                                {{ ucfirst($chain->status) }}
-                                            </span>
+                                            <x-ui.status-badge :status="$chain->status" />
                                         </td>
 
                                         <td class="py-3 text-right">

@@ -14,15 +14,19 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans text-gray-900 antialiased">
-        <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
-            <div>
-                <a href="/">
-                    <x-application-logo class="w-20 h-20 fill-current text-gray-500" />
+    <body class="font-sans text-slate-900 antialiased">
+        <div class="macho-app-shell min-h-screen flex flex-col items-center justify-center px-4 py-8">
+            <div class="mb-6 text-center">
+                <a href="/" class="inline-flex items-center justify-center rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
+                    <x-application-logo class="h-14 w-14 fill-current text-cyan-300" />
                 </a>
+                <h1 class="mt-5 text-3xl font-black tracking-tight text-white">MACHO APP</h1>
+                <p class="mt-2 text-sm font-medium text-slate-300">
+                    MikroTik and AP chain monitoring for small ISPs
+                </p>
             </div>
 
-            <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
+            <div class="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-white/95 px-6 py-6 shadow-2xl shadow-slate-950/30 backdrop-blur">
                 {{ $slot }}
             </div>
         </div>

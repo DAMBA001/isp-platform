@@ -2,16 +2,17 @@
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Plan and usage</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Billing
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Plan limits and account usage for MACHO APP.
                 </p>
             </div>
 
             <a href="{{ route('dashboard') }}"
-               class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">
+               class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                 Dashboard
             </a>
         </div>
@@ -19,43 +20,43 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="bg-white shadow-sm sm:rounded-lg">
+            <div class="macho-card-dark">
                 <div class="p-6">
                     <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                         <div>
-                            <p class="text-sm text-gray-500">Current plan</p>
-                            <h3 class="mt-1 text-2xl font-bold text-gray-900">
+                            <p class="text-sm text-slate-400">Current plan</p>
+                            <h3 class="mt-1 text-3xl font-black text-white">
                                 {{ $summary['plan_name'] ?? 'No Plan' }}
                             </h3>
-                            <p class="mt-2 text-sm text-gray-600">
+                            <p class="mt-2 text-sm text-slate-300">
                                 {{ $account?->company_name ?? 'Your account' }}
                             </p>
                         </div>
 
                         <button type="button"
-                                class="px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm font-semibold border border-gray-300 cursor-not-allowed">
+                                class="macho-secondary-action border-white/20 bg-white/10 text-white opacity-70 cursor-not-allowed">
                             Upgrade coming soon
                         </button>
                     </div>
 
                     <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Sites</p>
-                            <p class="mt-2 text-3xl font-bold text-gray-900">
+                        <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+                            <p class="text-sm text-slate-400">Sites</p>
+                            <p class="mt-2 text-3xl font-black text-white">
                                 {{ $summary['sites']['used'] ?? 0 }} / {{ $summary['sites']['max'] ?? 'Unlimited' }}
                             </p>
                         </div>
 
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">MikroTiks</p>
-                            <p class="mt-2 text-3xl font-bold text-gray-900">
+                        <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+                            <p class="text-sm text-slate-400">MikroTiks</p>
+                            <p class="mt-2 text-3xl font-black text-white">
                                 {{ $summary['mikrotiks']['used'] ?? 0 }} / {{ $summary['mikrotiks']['max'] ?? 'Unlimited' }}
                             </p>
                         </div>
 
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Confirmed APs</p>
-                            <p class="mt-2 text-3xl font-bold text-gray-900">
+                        <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+                            <p class="text-sm text-slate-400">Confirmed APs</p>
+                            <p class="mt-2 text-3xl font-black text-white">
                                 {{ $summary['aps']['used'] ?? 0 }} / {{ $summary['aps']['max'] ?? 'Unlimited' }}
                             </p>
                         </div>
@@ -65,7 +66,7 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 @foreach ($plans as $plan)
-                    <div class="bg-white shadow-sm rounded-lg p-6 border {{ ($summary['plan']?->id ?? null) === $plan->id ? 'border-indigo-400' : 'border-gray-200' }}">
+                    <div class="rounded-2xl border bg-white p-6 shadow-sm {{ ($summary['plan']?->id ?? null) === $plan->id ? 'border-cyan-400 ring-4 ring-cyan-100' : 'border-slate-200' }}">
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h3 class="text-lg font-bold text-gray-900">{{ $plan->name }}</h3>
@@ -73,7 +74,7 @@
                             </div>
 
                             @if (($summary['plan']?->id ?? null) === $plan->id)
-                                <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-1 rounded">
+                                <span class="macho-badge bg-cyan-100 text-cyan-800">
                                     Current
                                 </span>
                             @endif
@@ -95,14 +96,14 @@
                         </dl>
 
                         <button type="button"
-                                class="mt-6 w-full px-4 py-2 bg-gray-100 text-gray-700 rounded-md text-sm font-semibold border border-gray-300 cursor-not-allowed">
+                                class="macho-secondary-action mt-6 w-full cursor-not-allowed opacity-70">
                             Upgrade coming soon
                         </button>
                     </div>
                 @endforeach
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg">
+            <div class="macho-card">
                 <div class="p-6">
                     <h3 class="text-lg font-bold text-gray-900">Feature comparison</h3>
 

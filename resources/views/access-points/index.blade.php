@@ -2,10 +2,11 @@
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">AP inventory</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Access Points
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Confirmed AP inventory{{ $site ? ' for ' . $site->name : '' }}.
                 </p>
             </div>
@@ -13,13 +14,13 @@
             <div class="flex gap-2">
                 @if ($site)
                     <a href="{{ route('sites.show', $site) }}"
-                       class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                       class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                         Back to Site
                     </a>
                 @endif
 
                 <a href="{{ route('sites.index') }}"
-                   class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                   class="macho-primary-action">
                     View Sites
                 </a>
             </div>
@@ -36,17 +37,17 @@
             @endif
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Confirmed APs</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $accessPoints->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Online</p>
                     <p class="text-3xl font-bold text-green-700">{{ $accessPoints->where('status', 'online')->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Missing / Offline</p>
                     <p class="text-3xl font-bold text-red-700">
                         {{ $accessPoints->whereIn('status', ['missing', 'offline'])->count() }}
@@ -54,7 +55,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>
@@ -66,22 +67,15 @@
                     </div>
 
                     @if ($accessPoints->count() === 0)
-                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg bg-gray-50">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">AP Inventory</p>
-                            <h4 class="font-semibold text-gray-900">No confirmed APs yet</h4>
-                            <p class="text-gray-500 mt-2">
-                                Run Scan for APs from a site, then open the scan result and confirm likely APs into inventory.
-                            </p>
-
-                            <a href="{{ route('sites.index') }}"
-                               class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                                Open Sites to Scan
-                            </a>
-                        </div>
+                        <x-ui.empty-state
+                            title="No confirmed APs yet"
+                            message="Run Scan for APs from a site, then open the scan result and confirm likely APs into inventory."
+                            action="Open Sites to Scan"
+                            :href="route('sites.index')" />
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="macho-table overflow-x-auto">
                             <table class="min-w-full text-sm">
-                                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                <thead class="bg-slate-50">
                                 <tr class="border-b">
                                     <th class="text-left py-3">Name</th>
                                     <th class="text-left py-3">MAC Address</th>
@@ -111,11 +105,11 @@
 
                                         <td class="py-3">
                                             @if ($accessPoint->status === 'online')
-                                                <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs">Online</span>
+                                                <x-ui.status-badge status="online" />
                                             @elseif (in_array($accessPoint->status, ['missing', 'offline']))
-                                                <span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs">{{ ucfirst($accessPoint->status) }}</span>
+                                                <x-ui.status-badge :status="$accessPoint->status" />
                                             @else
-                                                <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">{{ ucfirst($accessPoint->status) }}</span>
+                                                <x-ui.status-badge :status="$accessPoint->status" />
                                             @endif
                                         </td>
 

@@ -9,23 +9,24 @@
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                    MACHO APP Dashboard
+                <p class="macho-section-title text-cyan-300">Network operations center</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
+                    {{ auth()->user()->account?->company_name ?? 'MACHO APP Dashboard' }}
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
-                    Operations command center for MikroTik gateways, AP chains, monitoring, and faults.
+                <p class="mt-2 text-sm">
+                    Live command view for MikroTik gateways, AP chains, monitoring, faults, and alerts.
                 </p>
             </div>
 
             <div class="flex gap-2">
                 <a href="{{ route('sites.index') }}"
-                   class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">
+                   class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                     View Sites
                 </a>
 
                 @if ($canManageOperationalData)
                     <a href="{{ route('sites.create') }}"
-                       class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                       class="macho-primary-action">
                         Add Site
                     </a>
                 @endif
@@ -48,19 +49,19 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-sm sm:rounded-lg mb-6 border border-gray-100">
+            <div class="macho-card-dark mb-6">
                 <div class="p-6">
                     <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
                         <div>
-                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Next recommended action</p>
-                            <h3 class="mt-1 text-lg font-bold text-gray-900">
+                            <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">Next recommended action</p>
+                            <h3 class="mt-1 text-xl font-black text-white">
                                 Welcome{{ auth()->user()->account ? ', ' . auth()->user()->account->company_name : '' }}
                             </h3>
-                            <p class="mt-1 text-xs text-gray-500">
+                            <p class="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
                                 Signed in as {{ ucfirst(auth()->user()->role ?? 'viewer') }}
                             </p>
 
-                            <p class="mt-3 text-gray-600">
+                            <p class="mt-3 max-w-2xl text-slate-300">
                                 {{ $setupProgress['next_action']['label'] ?? 'Start by creating a site, then add your MikroTik gateway under that site.' }}
                             </p>
                         </div>
@@ -68,13 +69,13 @@
                         <div class="flex flex-wrap gap-3">
                             @if ($canManageOperationalData || $canRunOperationalActions)
                                 <a href="{{ $setupProgress['next_action']['url'] ?? route('sites.index') }}"
-                                   class="inline-flex items-center justify-center px-5 py-3 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                   class="macho-primary-action px-5 py-3">
                                     {{ $setupProgress['next_action']['action'] ?? 'Open Sites' }}
                                 </a>
                             @endif
 
                             <a href="{{ route('sites.index') }}"
-                               class="inline-flex items-center justify-center px-5 py-3 bg-gray-100 text-gray-900 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                               class="macho-secondary-action border-white/20 bg-white/10 px-5 py-3 text-white hover:bg-white/15">
                                 Manage Sites
                             </a>
                         </div>
@@ -83,44 +84,37 @@
             </div>
 
             @if ($setupProgress)
-                <div class="bg-white shadow-sm sm:rounded-lg mb-6 border border-gray-100">
+                <div class="macho-card mb-6">
                     <div class="p-6">
                         <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                             <div>
-                                <h3 class="text-lg font-bold text-gray-900">Getting Started</h3>
+                                <h3 class="text-lg font-black text-slate-950">Getting Started</h3>
                                 <p class="mt-1 text-sm text-gray-500">
                                     Setup Progress: {{ $setupProgress['completed'] }}/{{ $setupProgress['total'] }} complete
                                 </p>
                             </div>
 
                             <div class="md:text-right">
-                                <p class="text-3xl font-bold text-gray-900">{{ $setupProgress['percentage'] }}%</p>
+                                <p class="text-3xl font-black text-slate-950">{{ $setupProgress['percentage'] }}%</p>
                                 <p class="text-xs text-gray-500">account setup</p>
                             </div>
                         </div>
 
-                        <div class="mt-4 h-2 bg-gray-100 rounded-full overflow-hidden">
-                            <div class="h-full bg-indigo-600 rounded-full"
-                                 style="width: {{ $setupProgress['percentage'] }}%"></div>
-                        </div>
+                        <x-ui.progress-bar class="mt-4" :value="$setupProgress['percentage']" />
 
                         <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3">
                             @foreach ($setupProgress['steps'] as $step)
                                 <a href="{{ $step['url'] }}"
-                                   class="flex items-center justify-between gap-4 p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
+                                   class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-cyan-200 hover:bg-cyan-50/50">
                                     <div>
                                         <p class="font-semibold text-gray-900">{{ $step['label'] }}</p>
                                         <p class="mt-1 text-xs text-gray-500">{{ $step['action'] }}</p>
                                     </div>
 
                                     @if ($step['completed'])
-                                        <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">
-                                            Completed
-                                        </span>
+                                        <x-ui.status-badge status="completed" />
                                     @else
-                                        <span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-semibold">
-                                            Pending
-                                        </span>
+                                        <x-ui.status-badge status="pending" />
                                     @endif
                                 </a>
                             @endforeach
@@ -130,54 +124,54 @@
             @endif
 
             <div class="mb-3">
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500">Operations Summary</h3>
+                <h3 class="macho-section-title">Operations Summary</h3>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-4 mb-6">
                 <a href="{{ route('sites.index') }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block border border-gray-100">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Sites</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $sitesCount }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Open sites →</p>
                 </a>
 
                 <a href="{{ route('sites.index') }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block border border-gray-100">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">MikroTiks</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $mikrotiksCount }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Manage gateways -></p>
                 </a>
 
                 <a href="{{ route('access-points.index') }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block border border-gray-100">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Confirmed APs</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $accessPointsCount }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Open inventory -></p>
                 </a>
 
                 <a href="{{ route('chains.index') }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block border border-gray-100">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Chains</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $chainsCount }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Build chains -></p>
                 </a>
 
                 <a href="{{ route('faults.index') }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block border border-gray-100">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Open Faults</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $openFaultsCount }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Review faults -></p>
                 </a>
 
                 <a href="{{ route('scans.index') }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block border border-gray-100">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Recent Scans</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $recentScansCount }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Last 7 days -></p>
                 </a>
 
                 <a href="{{ route('scans.index') }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block border border-gray-100">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Latest Scan</p>
                     <p class="text-lg font-bold text-gray-900">
                         {{ $latestScan?->created_at?->diffForHumans() ?? 'Never' }}
@@ -185,7 +179,7 @@
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">View history -></p>
                 </a>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Plan</p>
                     <p class="text-xl font-bold text-gray-900">
                         {{ $planSummary['plan_name'] ?? 'No Plan' }}

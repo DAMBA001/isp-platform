@@ -13,6 +13,7 @@ use App\Http\Controllers\MikrotikDeviceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ScanController;
+use App\Http\Controllers\ScannerReadinessController;
 use App\Http\Controllers\ScanResultController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\TeamController;
@@ -91,6 +92,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/reports/chain-maps', [ReportController::class, 'chainMaps'])
         ->name('reports.chain-maps');
+
+    Route::get('/scanner-readiness', [ScannerReadinessController::class, 'index'])
+        ->name('scanner-readiness.index');
 
     Route::get('/sites', [SiteController::class, 'index'])
         ->name('sites.index');

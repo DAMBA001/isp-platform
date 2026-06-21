@@ -140,7 +140,7 @@ class MikrotikDeviceController extends Controller
             'mikrotik_test_failed',
             'warning',
             'MikroTik test failed',
-            $result['error'] ?? 'MikroTik connection failed.',
+            $result['safe_message'] ?? $result['error'] ?? 'MikroTik connection failed.',
             $mikrotikDevice->id,
             'MikrotikDevice',
             $mikrotikDevice->id
@@ -150,7 +150,7 @@ class MikrotikDeviceController extends Controller
 
         return redirect()
             ->route('sites.show', $site)
-            ->with('error', $result['error'] ?? 'MikroTik connection failed.');
+            ->with('error', $result['safe_message'] ?? $result['error'] ?? 'MikroTik connection failed.');
     }
 
     public function freeScan(Request $request, Site $site, MikrotikDevice $mikrotikDevice, FreeScanService $freeScanService, AlertService $alerts, RolePermissionService $permissions): RedirectResponse

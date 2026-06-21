@@ -7,17 +7,18 @@
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Network footprint</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Sites
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Manage ISP locations, MikroTik gateways, scans, and AP chains.
                 </p>
             </div>
 
             @if ($canManageOperationalData)
                 <a href="{{ route('sites.create') }}"
-                   class="inline-flex items-center justify-center px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                   class="macho-primary-action">
                     Add Site
                 </a>
             @endif
@@ -33,25 +34,20 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-sm sm:rounded-lg">
+            <div class="macho-card">
                 <div class="p-6">
                     @if ($sites->count() === 0)
-                        <div class="text-center py-12 border border-dashed border-gray-300 rounded-lg bg-gray-50">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">First setup step</p>
-                            <h3 class="text-lg font-semibold text-gray-900">No sites yet</h3>
-                            <p class="text-gray-500 mt-2">
-                                Create your first site, then add a MikroTik gateway and run Scan for APs to detect access points and connected devices.
-                            </p>
-
-                            @if ($canManageOperationalData)
-                                <a href="{{ route('sites.create') }}"
-                                   class="inline-flex items-center justify-center mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                                    Create First Site
-                                </a>
-                            @else
-                                <p class="mt-4 text-sm text-gray-500">Ask an owner or admin to create the first site.</p>
-                            @endif
-                        </div>
+                        @if ($canManageOperationalData)
+                            <x-ui.empty-state
+                                title="No sites yet"
+                                message="Create your first site, then add a MikroTik gateway and run Scan for APs to detect access points and connected devices."
+                                action="Create First Site"
+                                :href="route('sites.create')" />
+                        @else
+                            <x-ui.empty-state
+                                title="No sites yet"
+                                message="Ask an owner or admin to create the first site before monitoring can begin." />
+                        @endif
                     @else
                         <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
@@ -61,15 +57,15 @@
 
                             @if ($canManageOperationalData)
                                 <a href="{{ route('sites.create') }}"
-                                   class="inline-flex items-center justify-center px-3 py-2 bg-indigo-600 text-white rounded-md text-xs font-semibold hover:bg-indigo-700">
+                                   class="macho-primary-action px-3 py-2 text-xs">
                                     Add Another Site
                                 </a>
                             @endif
                         </div>
 
-                        <div class="overflow-x-auto">
+                        <div class="macho-table overflow-x-auto">
                             <table class="min-w-full text-sm">
-                                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                <thead class="bg-slate-50">
                                 <tr class="border-b">
                                     <th class="text-left py-3 px-3">Site Name</th>
                                     <th class="text-left py-3">Location</th>
@@ -80,7 +76,7 @@
 
                                 <tbody>
                                 @foreach ($sites as $site)
-                                    <tr class="border-b hover:bg-gray-50">
+                                    <tr class="border-b hover:bg-slate-50">
                                         <td class="py-3 px-3 font-semibold">
                                             {{ $site->name }}
                                         </td>
@@ -90,9 +86,7 @@
                                         </td>
 
                                         <td class="py-3">
-                                            <span class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
-                                                {{ ucfirst($site->status) }}
-                                            </span>
+                                            <x-ui.status-badge :status="$site->status" />
                                         </td>
 
                                         <td class="py-3 text-right">

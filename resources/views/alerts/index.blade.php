@@ -1,21 +1,27 @@
 <x-app-layout>
+    @php
+        $canRunOperationalActions = app(\App\Services\RolePermissionService::class)
+            ->canRunOperationalActions(auth()->user());
+    @endphp
+
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Signal center</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Alerts
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Internal operational alerts for urgent MACHO APP issues.
                 </p>
             </div>
 
-            @if ($unreadCount > 0)
+            @if ($unreadCount > 0 && $canRunOperationalActions)
                 <form method="POST" action="{{ route('alerts.read-all') }}">
                     @csrf
 
                     <button type="submit"
-                            class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">
+                            class="macho-primary-action">
                         Mark all read
                     </button>
                 </form>
@@ -32,36 +38,32 @@
             @endif
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Unread Alerts</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $unreadCount }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Critical</p>
                     <p class="text-3xl font-bold text-red-700">{{ $alerts->where('severity', 'critical')->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Warnings</p>
                     <p class="text-3xl font-bold text-yellow-700">{{ $alerts->where('severity', 'warning')->count() }}</p>
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     @if ($alerts->count() === 0)
-                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg bg-gray-50">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-green-700">All clear</p>
-                            <h3 class="font-semibold text-gray-900">No alerts yet</h3>
-                            <p class="text-gray-500 mt-2">
-                                Important fault, scan, and gateway issues will appear here when MACHO APP needs attention.
-                            </p>
-                        </div>
+                        <x-ui.empty-state
+                            title="No alerts yet"
+                            message="Important fault, scan, and gateway issues will appear here when MACHO APP needs attention." />
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="macho-table overflow-x-auto">
                             <table class="min-w-full text-sm">
-                                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                <thead class="bg-slate-50">
                                 <tr class="border-b">
                                     <th class="text-left py-3">Status</th>
                                     <th class="text-left py-3">Severity</th>
@@ -77,22 +79,22 @@
 
                                 <tbody>
                                 @foreach ($alerts as $alert)
-                                    <tr class="border-b {{ $alert->read_at ? '' : 'bg-indigo-50/40' }}">
+                                    <tr class="border-b {{ $alert->read_at ? '' : 'bg-cyan-50/40' }}">
                                         <td class="py-3">
                                             @if ($alert->read_at)
-                                                <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-semibold">Read</span>
+                                                <x-ui.status-badge status="read" />
                                             @else
-                                                <span class="px-2 py-1 bg-indigo-100 text-indigo-800 rounded text-xs font-semibold">Unread</span>
+                                                <span class="macho-badge bg-cyan-100 text-cyan-800">Unread</span>
                                             @endif
                                         </td>
 
                                         <td class="py-3">
                                             @if ($alert->severity === 'critical')
-                                                <span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs font-semibold">Critical</span>
+                                                <x-ui.severity-badge severity="critical" />
                                             @elseif ($alert->severity === 'warning')
-                                                <span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-semibold">Warning</span>
+                                                <x-ui.severity-badge severity="warning" />
                                             @else
-                                                <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-semibold">{{ ucfirst($alert->severity) }}</span>
+                                                <x-ui.severity-badge :severity="$alert->severity" />
                                             @endif
                                         </td>
 
@@ -121,7 +123,7 @@
                                                     </a>
                                                 @endif
 
-                                                @if (! $alert->read_at)
+                                                @if (! $alert->read_at && $canRunOperationalActions)
                                                     <form method="POST" action="{{ route('alerts.read', $alert) }}">
                                                         @csrf
 

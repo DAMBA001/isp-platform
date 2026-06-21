@@ -3,28 +3,30 @@
         $rolePermissions = app(\App\Services\RolePermissionService::class);
         $canManageOperationalData = $rolePermissions->canManageOperationalData(auth()->user());
         $canRunOperationalActions = $rolePermissions->canRunOperationalActions(auth()->user());
+        $scannerMode = config('services.mikrotik.scanner_mode', 'mock');
     @endphp
 
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Site command view</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     {{ $site->name }}
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     {{ $site->location ?? 'No location set' }}
                 </p>
             </div>
 
             <div class="flex gap-2">
                 <a href="{{ route('sites.index') }}"
-                   class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                   class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                     Back to Sites
                 </a>
 
                 @if ($canManageOperationalData)
                     <a href="{{ route('mikrotik-devices.create', $site) }}"
-                       class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                       class="macho-primary-action">
                         Add MikroTik
                     </a>
                 @endif
@@ -50,7 +52,7 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <div class="bg-white p-6 rounded-lg shadow-sm">
                     <p class="text-sm text-gray-500">MikroTiks</p>
-                    <p class="text-3xl font-bold">{{ $site->mikrotikDevices->count() }}</p>
+                    <p class="text-3xl font-black text-slate-950">{{ $site->mikrotikDevices->count() }}</p>
                 </div>
 
                 <a href="{{ route('access-points.index', ['site' => $site->id]) }}"
@@ -68,7 +70,7 @@
                 </a>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg mb-6 border border-gray-100">
+            <div class="macho-card mb-6">
                 <div class="p-6">
                     <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                         <div>
@@ -87,25 +89,18 @@
                         </div>
                     </div>
 
-                    <div class="mt-4 h-2 bg-gray-100 rounded-full overflow-hidden">
-                        <div class="h-full bg-indigo-600 rounded-full"
-                             style="width: {{ $siteSetupProgress['percentage'] }}%"></div>
-                    </div>
+                    <x-ui.progress-bar class="mt-4" :value="$siteSetupProgress['percentage']" />
 
                     <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3">
                         @foreach ($siteSetupProgress['steps'] as $step)
                             <a href="{{ $step['url'] }}"
-                               class="flex items-center justify-between gap-3 p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                               class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 hover:bg-cyan-50/50">
                                 <span class="font-semibold text-gray-900">{{ $step['label'] }}</span>
 
                                 @if ($step['completed'])
-                                    <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">
-                                        Completed
-                                    </span>
+                                    <x-ui.status-badge status="completed" />
                                 @else
-                                    <span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-semibold">
-                                        Pending
-                                    </span>
+                                    <x-ui.status-badge status="pending" />
                                 @endif
                             </a>
                         @endforeach
@@ -113,11 +108,22 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>
-                            <h3 class="text-lg font-bold text-gray-900">MikroTik Gateways</h3>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-lg font-bold text-gray-900">MikroTik Gateways</h3>
+                                @if ($scannerMode === 'real')
+                                    <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">
+                                        Real read-only scanner mode
+                                    </span>
+                                @else
+                                    <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-semibold">
+                                        Mock scanner mode
+                                    </span>
+                                @endif
+                            </div>
                             <p class="text-sm text-gray-500">
                                 Test Connection checks whether a MikroTik is reachable. Scan for APs detects access points and connected devices.
                             </p>
@@ -129,7 +135,7 @@
                                     @csrf
 
                                     <button type="submit"
-                                            class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                            class="macho-primary-action">
                                         Scan for APs
                                     </button>
                                 </form>
@@ -137,7 +143,7 @@
 
                             @if ($canManageOperationalData)
                                 <a href="{{ route('mikrotik-devices.create', $site) }}"
-                                   class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                                   class="macho-secondary-action">
                                     Add MikroTik
                                 </a>
                             @endif
@@ -145,20 +151,17 @@
                     </div>
 
                     @if ($site->mikrotikDevices->count() === 0)
-                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg bg-gray-50">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Next action</p>
-                            <h4 class="font-semibold text-gray-900">No MikroTik added yet</h4>
-                            <p class="text-gray-500 mt-2">
-                                Add your main MikroTik gateway, then use Test Connection before running Scan for APs.
-                            </p>
-
-                            @if ($canManageOperationalData)
-                                <a href="{{ route('mikrotik-devices.create', $site) }}"
-                                   class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                                    Add First MikroTik
-                                </a>
-                            @endif
-                        </div>
+                        @if ($canManageOperationalData)
+                            <x-ui.empty-state
+                                title="No MikroTik added yet"
+                                message="Add your main MikroTik gateway, then use Test Connection before running Scan for APs."
+                                action="Add First MikroTik"
+                                :href="route('mikrotik-devices.create', $site)" />
+                        @else
+                            <x-ui.empty-state
+                                title="No MikroTik added yet"
+                                message="Ask an owner or admin to add the first gateway before scans can run." />
+                        @endif
                     @else
                         <div class="overflow-x-auto">
                             <table class="min-w-full text-sm">
@@ -215,17 +218,11 @@
 
                                         <td class="py-3">
                                             @if ($device->status === 'online')
-                                                <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs">
-                                                    Online
-                                                </span>
+                                                <x-ui.status-badge status="online" />
                                             @elseif ($device->status === 'offline')
-                                                <span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs">
-                                                    Offline
-                                                </span>
+                                                <x-ui.status-badge status="offline" />
                                             @else
-                                                <span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs">
-                                                    {{ ucfirst($device->status) }}
-                                                </span>
+                                                <x-ui.status-badge :status="$device->status" />
                                             @endif
                                         </td>
 

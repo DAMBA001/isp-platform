@@ -1,17 +1,18 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Event timeline</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Activity
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Recent account events from scans, AP actions, and fault checks.
                 </p>
             </div>
 
             <a href="{{ route('dashboard') }}"
-               class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+               class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                 Back to Dashboard
             </a>
         </div>
@@ -19,17 +20,14 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     @if ($events->count() === 0)
-                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg">
-                            <h3 class="font-semibold text-gray-900">No activity yet</h3>
-                            <p class="text-gray-500 mt-2">
-                                Activity will appear after tests, scans, AP confirmations, and fault checks.
-                            </p>
-                        </div>
+                        <x-ui.empty-state
+                            title="No activity yet"
+                            message="Activity will appear after tests, scans, AP confirmations, and fault checks." />
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="macho-table overflow-x-auto">
                             <table class="min-w-full text-sm">
                                 <thead>
                                 <tr class="border-b">
@@ -47,9 +45,7 @@
                                 @foreach ($events as $event)
                                     <tr class="border-b">
                                         <td class="py-3">
-                                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
-                                                {{ ucfirst($event->severity) }}
-                                            </span>
+                                            <x-ui.severity-badge :severity="$event->severity" />
                                         </td>
 
                                         <td class="py-3 font-semibold">{{ $event->title }}</td>

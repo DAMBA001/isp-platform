@@ -1,10 +1,16 @@
-<nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
+<nav x-data="{ open: false }" class="border-b border-white/10 bg-slate-950/90 text-white shadow-xl shadow-slate-950/20 backdrop-blur">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex">
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}">
-                        <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
+                    <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
+                        <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 ring-1 ring-cyan-300/20">
+                            <x-application-logo class="block h-7 w-auto fill-current text-cyan-300" />
+                        </span>
+                        <span class="hidden lg:block">
+                            <span class="block text-sm font-black tracking-wide text-white">MACHO APP</span>
+                            <span class="block text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-300">Network Ops</span>
+                        </span>
                     </a>
                 </div>
 
@@ -15,7 +21,7 @@
                         : 0;
                 @endphp
 
-                <div class="hidden sm:-my-px sm:ms-8 sm:flex sm:items-center sm:gap-x-5">
+                <div class="hidden xl:-my-px xl:ms-8 xl:flex xl:items-center xl:gap-x-1">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
@@ -47,7 +53,7 @@
                     <x-nav-link :href="route('alerts.index')" :active="request()->routeIs('alerts.*')">
                         {{ __('Alerts') }}
                         @if ($navUnreadAlertCount > 0)
-                            <span class="ms-1 px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-xs font-semibold">
+                            <span class="ms-1 rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-black text-white">
                                 {{ $navUnreadAlertCount }}
                             </span>
                         @endif
@@ -58,6 +64,10 @@
                     </x-nav-link>
 
                     @if ($navPermissions->canManageTeam(Auth::user()))
+                        <x-nav-link :href="route('scanner-readiness.index')" :active="request()->routeIs('scanner-readiness.*')">
+                            {{ __('Scanner Readiness') }}
+                        </x-nav-link>
+
                         <x-nav-link :href="route('team.index')" :active="request()->routeIs('team.*')">
                             {{ __('Team') }}
                         </x-nav-link>
@@ -71,11 +81,14 @@
                 </div>
             </div>
 
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
+            <div class="hidden xl:flex xl:items-center xl:ms-6">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150">
-                            <div>{{ Auth::user()->name }}</div>
+                        <button class="inline-flex items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold leading-4 text-white transition hover:bg-white/10 focus:outline-none">
+                            <div class="text-left">
+                                <div>{{ Auth::user()->name }}</div>
+                                <div class="mt-0.5 text-[11px] uppercase tracking-wide text-cyan-300">{{ Auth::user()->role ?? 'viewer' }}</div>
+                            </div>
 
                             <div class="ms-1">
                                 <svg class="fill-current h-4 w-4"
@@ -106,9 +119,9 @@
                 </x-dropdown>
             </div>
 
-            <div class="-me-2 flex items-center sm:hidden">
+            <div class="-me-2 flex items-center xl:hidden">
                 <button @click="open = ! open"
-                        class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 focus:text-gray-500 transition duration-150 ease-in-out">
+                        class="inline-flex items-center justify-center rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:bg-white/10 focus:text-white">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{ 'hidden': open, 'inline-flex': ! open }"
                               class="inline-flex"
@@ -128,8 +141,8 @@
         </div>
     </div>
 
-    <div :class="{ 'block': open, 'hidden': ! open }" class="hidden sm:hidden">
-        <div class="pt-2 pb-3 space-y-1">
+    <div :class="{ 'block': open, 'hidden': ! open }" class="hidden border-t border-white/10 bg-slate-950 xl:hidden">
+        <div class="space-y-1 px-4 pb-3 pt-3">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
@@ -161,7 +174,7 @@
             <x-responsive-nav-link :href="route('alerts.index')" :active="request()->routeIs('alerts.*')">
                 {{ __('Alerts') }}
                 @if ($navUnreadAlertCount > 0)
-                    <span class="ms-1 px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-xs font-semibold">
+                    <span class="ms-1 rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-black text-white">
                         {{ $navUnreadAlertCount }}
                     </span>
                 @endif
@@ -172,6 +185,10 @@
             </x-responsive-nav-link>
 
             @if ($navPermissions->canManageTeam(Auth::user()))
+                <x-responsive-nav-link :href="route('scanner-readiness.index')" :active="request()->routeIs('scanner-readiness.*')">
+                    {{ __('Scanner Readiness') }}
+                </x-responsive-nav-link>
+
                 <x-responsive-nav-link :href="route('team.index')" :active="request()->routeIs('team.*')">
                     {{ __('Team') }}
                 </x-responsive-nav-link>
@@ -184,10 +201,10 @@
             @endif
         </div>
 
-        <div class="pt-4 pb-1 border-t border-gray-200">
+        <div class="border-t border-white/10 pb-1 pt-4">
             <div class="px-4">
-                <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+                <div class="text-base font-bold text-white">{{ Auth::user()->name }}</div>
+                <div class="text-sm font-medium text-slate-400">{{ Auth::user()->email }}</div>
             </div>
 
             <div class="mt-3 space-y-1">

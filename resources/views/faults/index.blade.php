@@ -2,16 +2,17 @@
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Fault operations</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Faults
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Recent chain fault detections across your account.
                 </p>
             </div>
 
             <a href="{{ route('chains.index') }}"
-               class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+               class="macho-primary-action">
                 View Chains
             </a>
         </div>
@@ -19,25 +20,18 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     @if ($faultDetections->count() === 0)
-                        <div class="text-center py-10 border border-dashed border-gray-300 rounded-lg bg-gray-50">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Fault Check</p>
-                            <h3 class="font-semibold text-gray-900">No fault detections yet</h3>
-                            <p class="text-gray-500 mt-2">
-                                Build a chain, add confirmed APs, then run Fault Check from the chain page to analyze the likely break point.
-                            </p>
-
-                            <a href="{{ route('chains.index') }}"
-                               class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
-                                Open Chains
-                            </a>
-                        </div>
+                        <x-ui.empty-state
+                            title="No fault detections yet"
+                            message="Build a chain, add confirmed APs, then run Fault Check from the chain page to analyze the likely break point."
+                            action="Open Chains"
+                            :href="route('chains.index')" />
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="macho-table overflow-x-auto">
                             <table class="min-w-full text-sm">
-                                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                <thead class="bg-slate-50">
                                 <tr class="border-b">
                                     <th class="text-left py-3">Site</th>
                                     <th class="text-left py-3">Chain</th>
@@ -57,8 +51,9 @@
                                         <td class="py-3 font-semibold">{{ $faultDetection->chain?->name ?? 'N/A' }}</td>
 
                                         <td class="py-3">
-                                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
-                                                {{ ucfirst($faultDetection->severity) }} / {{ ucfirst($faultDetection->status) }}
+                                            <span class="inline-flex flex-wrap gap-1">
+                                                <x-ui.severity-badge :severity="$faultDetection->severity" />
+                                                <x-ui.status-badge :status="$faultDetection->status" />
                                             </span>
                                         </td>
 

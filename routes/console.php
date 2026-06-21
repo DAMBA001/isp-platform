@@ -17,6 +17,7 @@ use App\Models\Site;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\MonitoringService;
+use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -36,6 +37,76 @@ Artisan::command('macho:run-monitoring-scans', function (MonitoringService $moni
         . ', skipped: ' . $summary['skipped'] . '.'
     );
 })->purpose('Run due MACHO APP continuous monitoring scans');
+
+Artisan::command('macho:scanner-check', function (ScannerReadinessService $readiness) {
+    $checks = $readiness->checks();
+    $failures = 0;
+
+    $pass = fn (string $message) => $this->info('[PASS] ' . $message);
+    $warn = fn (string $message) => $this->warn('[WARN] ' . $message);
+    $fail = function (string $message) use (&$failures): void {
+        $failures++;
+        $this->error('[FAIL] ' . $message);
+    };
+
+    if (in_array($checks['scanner_mode'], ['mock', 'real'], true)) {
+        $pass('Scanner mode is ' . $checks['scanner_mode'] . '.');
+    } else {
+        $fail('MIKROTIK_SCANNER_MODE must be mock or real.');
+    }
+
+    if (filled($checks['python_binary'])) {
+        $pass('Python binary is configured.');
+    } else {
+        $fail('PYTHON_BINARY is not configured.');
+    }
+
+    if ($checks['python']['ok']) {
+        $pass('Python executable works.');
+    } elseif ($checks['scanner_mode'] === 'real') {
+        $fail('Python executable did not run. Check PYTHON_BINARY.');
+    } else {
+        $warn('Python executable did not run. Real scanner mode will need a working Python binary.');
+    }
+
+    if ($checks['paramiko']['ok']) {
+        $pass('Paramiko import works.');
+    } elseif ($checks['scanner_mode'] === 'real') {
+        $fail('Paramiko import failed. Run python -m pip install paramiko for the configured Python.');
+    } else {
+        $warn('Paramiko import failed or was skipped. Real scanner mode will need Paramiko.');
+    }
+
+    if ($checks['script_exists']) {
+        $pass('scanner/mikrotik_scanner.py exists.');
+    } else {
+        $fail('scanner/mikrotik_scanner.py is missing.');
+    }
+
+    if ($checks['command_list_matches_allowed']) {
+        $pass('Allowed command list exactly matches the approved read-only commands.');
+    } else {
+        $fail('Allowed command list does not match the approved read-only commands.');
+    }
+
+    if (count($checks['forbidden_findings']) === 0) {
+        $pass('No forbidden MikroTik write/config commands found in scanner command list.');
+    } else {
+        foreach ($checks['forbidden_findings'] as $finding) {
+            $fail($finding);
+        }
+    }
+
+    if ($failures > 0) {
+        $this->error('MACHO APP scanner readiness check finished with ' . $failures . ' failure(s).');
+
+        return 1;
+    }
+
+    $this->info('MACHO APP scanner readiness check passed.');
+
+    return 0;
+})->purpose('Check read-only MikroTik scanner readiness');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

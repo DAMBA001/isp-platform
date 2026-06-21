@@ -1,17 +1,18 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Chain builder</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
                     Create Chain
                 </h2>
-                <p class="text-sm text-gray-500 mt-1">
+                <p class="mt-2 text-sm">
                     Define an ordered AP path for a site.
                 </p>
             </div>
 
             <a href="{{ route('chains.index') }}"
-               class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+               class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                 Back to Chains
             </a>
         </div>
@@ -19,7 +20,7 @@
 
     <div class="py-8">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white shadow-sm sm:rounded-lg">
+            <div class="macho-card">
                 <div class="p-6">
                     <form method="POST" action="{{ route('chains.store') }}">
                         @csrf

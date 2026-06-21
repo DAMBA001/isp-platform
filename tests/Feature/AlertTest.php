@@ -98,6 +98,27 @@ class AlertTest extends TestCase
         $this->assertSame(0, $alerts->unreadCount($account));
     }
 
+    public function test_viewer_does_not_see_alert_mutation_actions(): void
+    {
+        [$user, $account, $site] = $this->createUserAccountAndSite();
+        $user->update(['role' => 'viewer']);
+
+        app(AlertService::class)->createAlert(
+            $account->id,
+            $site->id,
+            'ap_missing',
+            'warning',
+            'AP missing',
+            'Check AP power.'
+        );
+
+        $this->actingAs($user)
+            ->get(route('alerts.index'))
+            ->assertOk()
+            ->assertDontSee('Mark all read')
+            ->assertDontSee('Mark read');
+    }
+
     public function test_fault_detection_creates_an_alert(): void
     {
         [, $account, $site] = $this->createUserAccountAndSite();

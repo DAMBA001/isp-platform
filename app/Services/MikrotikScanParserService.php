@@ -9,7 +9,11 @@ class MikrotikScanParserService
         if (! ($scannerResult['success'] ?? false)) {
             return [
                 'success' => false,
-                'message' => $scannerResult['error'] ?? 'Real MikroTik scanner failed.',
+                'message' => $scannerResult['safe_message']
+                    ?? $scannerResult['error']
+                    ?? 'Real MikroTik scanner failed.',
+                'error_code' => $scannerResult['error_code'] ?? 'scanner_failed',
+                'technical_hint' => $scannerResult['technical_hint'] ?? null,
                 'stage' => $scannerResult['stage'] ?? 'scanner',
             ];
         }
@@ -31,6 +35,30 @@ class MikrotikScanParserService
             ->pluck('mac_address')
             ->values()
             ->all();
+
+        if ($bridgeHosts === []) {
+            return [
+                'success' => false,
+                'message' => 'MikroTik returned no bridge hosts.',
+                'error_code' => 'no_bridge_hosts',
+                'technical_hint' => 'The read-only scanner reached the router, but /interface bridge host print terse returned no rows.',
+                'stage' => 'parse_bridge_hosts',
+            ];
+        }
+
+        $apLikeCount = collect($detectedDevices)
+            ->whereIn('device_category', ['likely_ap', 'possible_ap'])
+            ->count();
+
+        if ($apLikeCount === 0) {
+            return [
+                'success' => false,
+                'message' => 'No AP-like devices found.',
+                'error_code' => 'no_ap_like_devices',
+                'technical_hint' => 'The scan found devices, but none matched AP-like bridge/vendor/hostname signals.',
+                'stage' => 'classify_devices',
+            ];
+        }
 
         return [
             'success' => true,

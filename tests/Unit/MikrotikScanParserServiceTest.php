@@ -62,6 +62,30 @@ class MikrotikScanParserServiceTest extends TestCase
         $this->assertSame('ssh_connect', $parsed['stage']);
     }
 
+    public function test_parser_returns_no_bridge_hosts_diagnostic(): void
+    {
+        $fixture = $this->scannerFixture();
+        $fixture['raw']['bridge_hosts']['output'] = '';
+
+        $parsed = (new MikrotikScanParserService())->parse($fixture);
+
+        $this->assertFalse($parsed['success']);
+        $this->assertSame('no_bridge_hosts', $parsed['error_code']);
+        $this->assertSame('MikroTik returned no bridge hosts.', $parsed['message']);
+    }
+
+    public function test_parser_returns_no_ap_like_devices_diagnostic(): void
+    {
+        $fixture = $this->scannerFixture();
+        $fixture['raw']['bridge_hosts']['output'] = '0 mac-address=3C:2E:FF:91:10:01 bridge=bridge1 interface=wlan1';
+
+        $parsed = (new MikrotikScanParserService())->parse($fixture);
+
+        $this->assertFalse($parsed['success']);
+        $this->assertSame('no_ap_like_devices', $parsed['error_code']);
+        $this->assertSame('No AP-like devices found.', $parsed['message']);
+    }
+
     private function scannerFixture(): array
     {
         return [

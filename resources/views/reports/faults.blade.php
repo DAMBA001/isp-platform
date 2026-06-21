@@ -1,23 +1,24 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">Fault Report</h2>
-                <p class="text-sm text-gray-500 mt-1">Fault detections and suggested field actions.</p>
+                <p class="macho-section-title text-cyan-300">Report</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">Fault Report</h2>
+                <p class="mt-2 text-sm">Fault detections and suggested field actions.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('reports.faults.csv') }}" class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">Export CSV</a>
-                <a href="{{ route('reports.index') }}" class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">Reports</a>
+                <a href="{{ route('reports.faults.csv') }}" class="macho-primary-action">Export CSV</a>
+                <a href="{{ route('reports.index') }}" class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">Reports</a>
             </div>
         </div>
     </x-slot>
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
-                <div class="p-6 overflow-x-auto">
+            <div class="macho-card overflow-hidden">
+                <div class="macho-table overflow-x-auto">
                     <table class="min-w-full text-sm">
-                        <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                        <thead class="bg-slate-50">
                         <tr class="border-b">
                             <th class="text-left py-3">Site</th>
                             <th class="text-left py-3">Chain</th>
@@ -35,8 +36,8 @@
                             <tr class="border-b">
                                 <td class="py-3">{{ $faultDetection->site?->name ?? 'N/A' }}</td>
                                 <td class="py-3 font-semibold">{{ $faultDetection->chain?->name ?? 'N/A' }}</td>
-                                <td class="py-3">{{ ucfirst($faultDetection->severity) }}</td>
-                                <td class="py-3">{{ ucfirst($faultDetection->status) }}</td>
+                                <td class="py-3"><x-ui.severity-badge :severity="$faultDetection->severity" /></td>
+                                <td class="py-3"><x-ui.status-badge :status="$faultDetection->status" /></td>
                                 <td class="py-3">{{ $faultDetection->lastWorkingAp?->name ?? 'None' }}</td>
                                 <td class="py-3">{{ $faultDetection->firstMissingAp?->name ?? 'None' }}</td>
                                 <td class="py-3">{{ $faultDetection->affectedApCount() }}</td>

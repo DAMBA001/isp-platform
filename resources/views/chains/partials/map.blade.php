@@ -10,26 +10,22 @@
     @if (! $compact)
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <h3 class="text-lg font-bold text-gray-900">Network Map</h3>
+                <h3 class="text-lg font-black text-slate-950">Network Map</h3>
                 <p class="text-sm text-gray-500">
                     Gateway-to-AP path used by Fault Check to identify likely break points.
                 </p>
             </div>
 
             @if ($hasOpenFault)
-                <span class="px-3 py-1 bg-red-100 text-red-800 rounded text-sm font-semibold">
-                    Fault Path
-                </span>
+                <x-ui.status-badge status="open">Fault Path</x-ui.status-badge>
             @elseif ($fault)
-                <span class="px-3 py-1 bg-green-100 text-green-800 rounded text-sm font-semibold">
-                    Healthy Path
-                </span>
+                <x-ui.status-badge status="healthy">Healthy Path</x-ui.status-badge>
             @endif
         </div>
     @endif
 
     @if ($hasOpenFault && $fault->firstMissingAp)
-        <div class="p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-900">
+        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
             <span class="font-semibold">Likely break point: {{ $fault->firstMissingAp->name }}.</span>
             Downstream APs may be unreachable because they depend on this AP.
         </div>
@@ -37,7 +33,7 @@
 
     <div class="overflow-x-auto">
         <div class="flex items-stretch gap-3 min-w-max pb-1">
-            <div class="w-56 border-2 border-gray-800 bg-gray-900 text-white rounded-lg p-4 shadow-sm">
+            <div class="w-56 rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-xl shadow-slate-950/20">
                 <p class="text-xs uppercase tracking-wide text-gray-300">Gateway</p>
                 <p class="mt-1 font-bold">{{ $chain->mikrotikDevice?->name ?? 'MikroTik Gateway' }}</p>
                 <p class="mt-1 text-xs text-gray-300">{{ $chain->mikrotikDevice?->host ?? 'No host' }}</p>
@@ -70,9 +66,9 @@
                     }
                 @endphp
 
-                <div class="flex items-center text-gray-400 font-bold" aria-hidden="true">-&gt;</div>
+                <div class="flex items-center text-cyan-500 font-black" aria-hidden="true">-&gt;</div>
 
-                <div class="w-60 border-2 {{ $nodeClasses }} rounded-lg p-4 shadow-sm">
+                <div class="w-60 rounded-2xl border-2 {{ $nodeClasses }} p-4 shadow-sm">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <p class="text-xs uppercase tracking-wide text-gray-500">AP {{ $node->position }}</p>
@@ -98,8 +94,8 @@
     </div>
 
     @if ($chain->nodes->count() === 0)
-        <div class="p-4 bg-gray-50 border border-dashed border-gray-300 rounded-lg text-sm text-gray-600">
-            No APs are in this chain yet. Add confirmed APs in upstream/downstream order so Fault Check can analyze this path.
-        </div>
+        <x-ui.empty-state
+            title="No APs are in this chain yet"
+            message="Add confirmed APs in upstream/downstream order so Fault Check can analyze this path." />
     @endif
 </div>

@@ -1,8 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
         <div>
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">Team</h2>
-            <p class="text-sm text-gray-500 mt-1">Manage users who can access this account.</p>
+            <p class="macho-section-title text-cyan-300">Access control</p>
+            <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">Team</h2>
+            <p class="mt-2 text-sm">Manage users who can access this account.</p>
         </div>
     </x-slot>
 
@@ -20,9 +21,9 @@
                 </div>
             @endif
 
-            <div class="bg-white shadow-sm sm:rounded-lg">
+            <div class="macho-card">
                 <div class="p-6">
-                    <h3 class="text-lg font-bold text-gray-900">Add Team Member</h3>
+                    <h3 class="text-lg font-black text-slate-950">Add Team Member</h3>
 
                     <form method="POST" action="{{ route('team.store') }}" class="mt-5 grid grid-cols-1 md:grid-cols-5 gap-4">
                         @csrf
@@ -72,7 +73,7 @@
 
                         <div class="flex items-end">
                             <button type="submit"
-                                    class="w-full px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                                    class="macho-primary-action w-full">
                                 Add Member
                             </button>
                         </div>
@@ -80,11 +81,11 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden">
+            <div class="macho-card overflow-hidden">
                 <div class="p-6">
-                    <h3 class="text-lg font-bold text-gray-900">Current Team</h3>
+                    <h3 class="text-lg font-black text-slate-950">Current Team</h3>
 
-                    <div class="mt-4 overflow-x-auto">
+                    <div class="macho-table mt-4 overflow-x-auto">
                         <table class="min-w-full text-sm">
                             <thead>
                             <tr class="border-b">
@@ -103,7 +104,7 @@
                                     <td class="py-3 font-semibold text-gray-900">{{ $member->name }}</td>
                                     <td class="py-3">{{ $member->email }}</td>
                                     <td class="py-3">
-                                        <span class="px-2 py-1 bg-gray-100 text-gray-800 rounded text-xs font-semibold">
+                                        <span class="macho-badge {{ $member->role === 'owner' ? 'bg-cyan-100 text-cyan-800' : ($member->role === 'admin' ? 'bg-slate-200 text-slate-900' : 'bg-slate-100 text-slate-700') }}">
                                             {{ ucfirst($member->role) }}
                                         </span>
                                     </td>
@@ -126,7 +127,7 @@
                                                     </select>
 
                                                     <button type="submit"
-                                                            class="px-3 py-2 bg-gray-900 text-white rounded-md text-xs font-semibold hover:bg-black">
+                                                            class="macho-secondary-action px-3 py-2 text-xs">
                                                         Update
                                                     </button>
                                                 </form>
@@ -136,7 +137,7 @@
                                                     @method('DELETE')
 
                                                     <button type="submit"
-                                                            class="px-3 py-2 bg-red-100 text-red-800 rounded-md text-xs font-semibold hover:bg-red-200">
+                                                            class="rounded-lg bg-red-100 px-3 py-2 text-xs font-bold text-red-800 hover:bg-red-200">
                                                         Remove
                                                     </button>
                                                 </form>
