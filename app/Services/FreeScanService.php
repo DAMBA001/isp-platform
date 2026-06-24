@@ -153,6 +153,8 @@ class FreeScanService
                     'arp_ip' => $detectedDevice['arp_ip'],
                     'confidence_score' => $detectedDevice['confidence_score'],
                     'device_category' => $detectedDevice['device_category'],
+                    'detection_reasons' => $detectedDevice['detection_reasons'] ?? [],
+                    'detection_warnings' => $detectedDevice['detection_warnings'] ?? [],
                     'first_seen_at' => now(),
                     'last_seen_at' => now(),
                     'ignored' => false,

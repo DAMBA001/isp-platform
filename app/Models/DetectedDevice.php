@@ -22,6 +22,8 @@ class DetectedDevice extends Model
         'arp_ip',
         'confidence_score',
         'device_category',
+        'detection_reasons',
+        'detection_warnings',
         'first_seen_at',
         'last_seen_at',
         'ignored',
@@ -32,6 +34,8 @@ class DetectedDevice extends Model
         'source_dhcp'    => 'boolean',
         'source_arp'     => 'boolean',
         'ignored'        => 'boolean',
+        'detection_reasons' => 'array',
+        'detection_warnings' => 'array',
         'first_seen_at'  => 'datetime',
         'last_seen_at'   => 'datetime',
     ];

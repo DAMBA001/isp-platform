@@ -26,7 +26,7 @@ class MikrotikScanParserServiceTest extends TestCase
         $this->assertArrayHasKey('fingerprint_hash', $parsed['fingerprint']);
     }
 
-    public function test_parser_classifies_bridge_only_devices_as_likely_aps_and_clients_as_clients(): void
+    public function test_parser_classifies_bridge_only_network_equipment_as_a_medium_confidence_candidate_and_clients_as_clients(): void
     {
         $parsed = (new MikrotikScanParserService())->parse($this->scannerFixture());
 
@@ -35,13 +35,15 @@ class MikrotikScanParserServiceTest extends TestCase
         $likelyAp = collect($parsed['detected_devices'])->firstWhere('mac_address', 'C0:25:E9:10:11:01');
         $client = collect($parsed['detected_devices'])->firstWhere('mac_address', '3C:2E:FF:91:10:01');
 
-        $this->assertSame('likely_ap', $likelyAp['device_category']);
-        $this->assertSame(88, $likelyAp['confidence_score']);
+        $this->assertSame('possible_ap', $likelyAp['device_category']);
+        $this->assertSame(55, $likelyAp['confidence_score']);
+        $this->assertContains('Seen in bridge host table', $likelyAp['detection_reasons']);
+        $this->assertContains('Vendor resembles network equipment', $likelyAp['detection_reasons']);
         $this->assertTrue($likelyAp['source_bridge']);
         $this->assertFalse($likelyAp['source_dhcp']);
         $this->assertFalse($likelyAp['source_arp']);
 
-        $this->assertSame('client_unknown', $client['device_category']);
+        $this->assertSame('client', $client['device_category']);
         $this->assertSame('192.168.88.20', $client['dhcp_ip']);
         $this->assertSame('192.168.88.20', $client['arp_ip']);
         $this->assertTrue($client['source_bridge']);
@@ -74,16 +76,46 @@ class MikrotikScanParserServiceTest extends TestCase
         $this->assertSame('MikroTik returned no bridge hosts.', $parsed['message']);
     }
 
-    public function test_parser_returns_no_ap_like_devices_diagnostic(): void
+    public function test_parser_keeps_no_ap_like_devices_as_explainable_unknowns(): void
     {
         $fixture = $this->scannerFixture();
         $fixture['raw']['bridge_hosts']['output'] = '0 mac-address=3C:2E:FF:91:10:01 bridge=bridge1 interface=wlan1';
 
         $parsed = (new MikrotikScanParserService())->parse($fixture);
 
-        $this->assertFalse($parsed['success']);
-        $this->assertSame('no_ap_like_devices', $parsed['error_code']);
-        $this->assertSame('No AP-like devices found.', $parsed['message']);
+        $this->assertTrue($parsed['success']);
+        $this->assertSame('client', $parsed['detected_devices'][0]['device_category']);
+    }
+
+    public function test_realistic_fixture_scores_ap_candidates_and_explains_devices(): void
+    {
+        $parsed = (new MikrotikScanParserService())->parse($this->realisticFixture());
+
+        $highConfidenceAp = collect($parsed['detected_devices'])->firstWhere('mac_address', 'C0:25:E9:10:11:01');
+        $managementIpCandidate = collect($parsed['detected_devices'])->firstWhere('mac_address', '24:A4:3C:10:11:02');
+        $client = collect($parsed['detected_devices'])->firstWhere('mac_address', 'A4:C3:F0:10:11:03');
+        $router = collect($parsed['detected_devices'])->firstWhere('mac_address', '00:11:22:10:11:05');
+        $unknown = collect($parsed['detected_devices'])->firstWhere('mac_address', '00:11:22:10:11:04');
+
+        $this->assertTrue($parsed['success']);
+        $this->assertSame('likely_ap', $highConfidenceAp['device_category']);
+        $this->assertGreaterThanOrEqual(80, $highConfidenceAp['confidence_score']);
+        $this->assertContains('Hostname resembles AP, CPE, or radio equipment', $highConfidenceAp['detection_reasons']);
+        $this->assertSame('likely_ap', $managementIpCandidate['device_category']);
+        $this->assertContains('ARP-visible management-looking IP without DHCP lease', $managementIpCandidate['detection_reasons']);
+        $this->assertSame('client', $client['device_category']);
+        $this->assertSame('router', $router['device_category']);
+        $this->assertSame('unknown', $unknown['device_category']);
+    }
+
+    public function test_gateway_mac_is_not_treated_as_an_ap_candidate(): void
+    {
+        $parsed = (new MikrotikScanParserService())->parse($this->realisticFixture());
+        $gateway = collect($parsed['detected_devices'])->firstWhere('mac_address', 'AA:BB:CC:DD:EE:01');
+
+        $this->assertSame('router', $gateway['device_category']);
+        $this->assertSame(0, $gateway['confidence_score']);
+        $this->assertContains('Gateway interface MAC; not an AP candidate', $gateway['detection_reasons']);
     }
 
     private function scannerFixture(): array
@@ -142,5 +174,10 @@ class MikrotikScanParserServiceTest extends TestCase
                 ],
             ],
         ];
+    }
+
+    private function realisticFixture(): array
+    {
+        return require __DIR__ . '/../Fixtures/mikrotik_real_scan.php';
     }
 }

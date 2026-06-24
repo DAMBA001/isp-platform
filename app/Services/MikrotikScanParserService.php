@@ -50,16 +50,6 @@ class MikrotikScanParserService
             ->whereIn('device_category', ['likely_ap', 'possible_ap'])
             ->count();
 
-        if ($apLikeCount === 0) {
-            return [
-                'success' => false,
-                'message' => 'No AP-like devices found.',
-                'error_code' => 'no_ap_like_devices',
-                'technical_hint' => 'The scan found devices, but none matched AP-like bridge/vendor/hostname signals.',
-                'stage' => 'classify_devices',
-            ];
-        }
-
         return [
             'success' => true,
             'mode' => 'real',
@@ -172,22 +162,23 @@ class MikrotikScanParserService
         foreach ($bridgeHosts as $row) {
             $mac = $this->normalizeMac($row['mac-address'] ?? null);
 
-            if (! $mac || isset($gatewayMacs[$mac])) {
+            if (! $mac) {
                 continue;
             }
 
-            $devices[$mac] = $this->baseDevice($mac);
+            $devices[$mac] = $devices[$mac] ?? $this->baseDevice($mac, isset($gatewayMacs[$mac]));
             $devices[$mac]['source_bridge'] = true;
+            $devices[$mac]['bridge_interface'] = $row['interface'] ?? null;
         }
 
         foreach ($dhcpLeases as $row) {
             $mac = $this->normalizeMac($row['mac-address'] ?? null);
 
-            if (! $mac || isset($gatewayMacs[$mac])) {
+            if (! $mac) {
                 continue;
             }
 
-            $devices[$mac] = $devices[$mac] ?? $this->baseDevice($mac);
+            $devices[$mac] = $devices[$mac] ?? $this->baseDevice($mac, isset($gatewayMacs[$mac]));
             $devices[$mac]['source_dhcp'] = true;
             $devices[$mac]['dhcp_ip'] = $row['address'] ?? null;
             $devices[$mac]['dhcp_hostname'] = $row['host-name'] ?? $row['client-id'] ?? null;
@@ -196,11 +187,11 @@ class MikrotikScanParserService
         foreach ($arpEntries as $row) {
             $mac = $this->normalizeMac($row['mac-address'] ?? null);
 
-            if (! $mac || isset($gatewayMacs[$mac])) {
+            if (! $mac) {
                 continue;
             }
 
-            $devices[$mac] = $devices[$mac] ?? $this->baseDevice($mac);
+            $devices[$mac] = $devices[$mac] ?? $this->baseDevice($mac, isset($gatewayMacs[$mac]));
             $devices[$mac]['source_arp'] = true;
             $devices[$mac]['arp_ip'] = $row['address'] ?? null;
         }
@@ -216,33 +207,89 @@ class MikrotikScanParserService
     {
         $vendor = $this->vendorForMac($device['mac_address']);
         $hostName = strtolower((string) $device['dhcp_hostname']);
-        $looksLikeAp = str_contains($hostName, 'ap')
-            || str_contains($hostName, 'cpe')
-            || in_array($vendor, ['TP-Link', 'Tenda', 'Ubiquiti'], true);
-
         $device['vendor'] = $vendor;
+        $device['detection_reasons'] = [];
+        $device['detection_warnings'] = [];
 
-        if ($device['source_bridge'] && ! $device['source_dhcp'] && ! $device['source_arp']) {
-            $device['confidence_score'] = 88;
+        if ($device['is_gateway']) {
+            $device['confidence_score'] = 0;
+            $device['device_category'] = 'router';
+            $device['detection_reasons'][] = 'Gateway interface MAC; not an AP candidate';
+
+            return $device;
+        }
+
+        $apHostname = preg_match('/(^|[-_.])(ap|cpe|ubnt|radio|tower)([-_.]|$)|nanostation|litebeam|powerbeam/i', $hostName) === 1;
+        $routerHostname = preg_match('/router|gateway|mikrotik|rb\d|gw[-_.]/i', $hostName) === 1;
+        $clientHostname = preg_match('/phone|iphone|android|laptop|notebook|tablet|printer|samsung|macbook/i', $hostName) === 1;
+        $networkVendor = in_array($vendor, ['TP-Link', 'Tenda', 'Ubiquiti'], true);
+        $arpOnlyIp = $device['source_arp'] && ! $device['source_dhcp'] && filled($device['arp_ip']);
+
+        if ($routerHostname) {
+            $device['confidence_score'] = 5;
+            $device['device_category'] = 'router';
+            $device['detection_reasons'][] = 'Hostname resembles router or gateway';
+            $device['detection_warnings'][] = 'Router-mode or NAT devices can hide downstream APs.';
+
+            return $device;
+        }
+
+        if ($clientHostname || in_array($vendor, ['Apple', 'Samsung'], true)) {
+            $device['confidence_score'] = $device['source_bridge'] ? 20 : 10;
+            $device['device_category'] = 'client';
+            $device['detection_reasons'][] = $clientHostname ? 'Hostname resembles a phone, laptop, or client' : 'Vendor resembles a client device';
+            if ($device['source_dhcp']) {
+                $device['detection_reasons'][] = 'Appears as a DHCP client';
+            }
+
+            return $device;
+        }
+
+        $score = 0;
+        if ($device['source_bridge']) {
+            $score += 35;
+            $device['detection_reasons'][] = 'Seen in bridge host table';
+        }
+        if ($apHostname) {
+            $score += 35;
+            $device['detection_reasons'][] = 'Hostname resembles AP, CPE, or radio equipment';
+        }
+        if ($networkVendor) {
+            $score += 20;
+            $device['detection_reasons'][] = 'Vendor resembles network equipment';
+        }
+        if ($arpOnlyIp) {
+            $score += 15;
+            $device['detection_reasons'][] = 'ARP-visible management-looking IP without DHCP lease';
+            $device['detection_warnings'][] = 'This may be a static management IP; verify it in the field.';
+        }
+        if ($device['source_dhcp'] && ! $apHostname) {
+            $score -= 10;
+            $device['detection_reasons'][] = 'Appears as a DHCP client';
+        }
+
+        if ($score >= 70) {
+            $device['confidence_score'] = min($score, 95);
             $device['device_category'] = 'likely_ap';
-
             return $device;
         }
 
-        if ($device['source_bridge'] && $looksLikeAp) {
-            $device['confidence_score'] = 70;
+        if ($score >= 45) {
+            $device['confidence_score'] = $score;
             $device['device_category'] = 'possible_ap';
-
             return $device;
         }
 
-        $device['confidence_score'] = $device['source_bridge'] ? 25 : 10;
-        $device['device_category'] = 'client_unknown';
+        $device['confidence_score'] = max($score, 0);
+        $device['device_category'] = 'unknown';
+        if ($device['detection_reasons'] === []) {
+            $device['detection_reasons'][] = 'Seen only in limited read-only scan data';
+        }
 
         return $device;
     }
 
-    private function baseDevice(string $mac): array
+    private function baseDevice(string $mac, bool $isGateway = false): array
     {
         return [
             'mac_address' => $mac,
@@ -250,11 +297,15 @@ class MikrotikScanParserService
             'source_bridge' => false,
             'source_dhcp' => false,
             'source_arp' => false,
+            'bridge_interface' => null,
+            'is_gateway' => $isGateway,
             'dhcp_ip' => null,
             'dhcp_hostname' => null,
             'arp_ip' => null,
             'confidence_score' => 0,
-            'device_category' => 'client_unknown',
+            'device_category' => 'unknown',
+            'detection_reasons' => [],
+            'detection_warnings' => [],
         ];
     }
 

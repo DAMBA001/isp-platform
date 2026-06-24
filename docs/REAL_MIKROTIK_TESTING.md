@@ -71,6 +71,16 @@ Build a chain in physical order from the MikroTik outward: position 1 is the AP 
 
 After a trial, record discrepancies, leave uncertain candidates unconfirmed, and return to mock mode when real scanning is no longer needed.
 
+## AP Detection Confidence
+
+MACHO APP uses only the approved read-only bridge host, DHCP lease, ARP, interface, and MAC/OUI data. It groups observations into high-confidence and medium-confidence AP candidates, clients, routers/gateway-like devices, unknown devices, and ignored devices. Each result includes concise reasons such as bridge visibility, AP/CPE-like hostname, networking-equipment vendor hint, or ARP-only management-looking IP.
+
+Confidence is a field-triage aid, not proof of device role or topology. Validate MAC address, management IP, location, and physical installation before confirming an AP. The gateway's own interface MAC is never an AP candidate.
+
+Common false positives include CPEs operating in router mode, networking equipment with an AP-like hostname, and devices with static management IPs. Common false negatives include APs behind NAT or router mode, APs on another VLAN/bridge, hosts missing from the bridge table, and APs whose vendor or hostname provides no useful signal. Router-mode/NAT devices may hide downstream APs entirely.
+
+The scanner cannot determine the physical chain order automatically. Enter chains manually from the MikroTik outward after verifying each cable or wireless-backhaul hop in the field.
+
 ## Expected Outputs
 
 Test Connection should show a success message if SSH authentication works.

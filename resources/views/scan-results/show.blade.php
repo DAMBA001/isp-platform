@@ -217,28 +217,50 @@
                         <div>
                             <h3 class="text-lg font-bold text-gray-900">Detected Devices</h3>
                             <p class="text-sm text-gray-500">
-                                Confirm likely APs into inventory only after validating them against the physical site; ignore devices that are not part of your AP network.
+                                Candidate confidence is explainable, not topology proof. Confirm only physical APs or CPEs after matching MAC, IP, and location; do not confirm phones, laptops, or router-mode devices.
                             </p>
                         </div>
                     </div>
 
-                    <div class="macho-table">
-                        <table class="min-w-full text-sm">
+                    @php
+                        $groupLabels = [
+                            'high_confidence_aps' => ['High-confidence AP candidates', 'Likely AP'],
+                            'medium_confidence_aps' => ['Medium-confidence AP candidates', 'Possible AP'],
+                            'clients' => ['Clients', 'Client'],
+                            'routers' => ['Routers / gateway-like devices', 'Router'],
+                            'unknown' => ['Unknown devices', 'Unknown'],
+                            'ignored' => ['Ignored devices', 'Ignored'],
+                        ];
+                    @endphp
+
+                    @if ($detectedDevices->isEmpty())
+                        <x-ui.empty-state title="No devices were detected" message="Check MikroTik reachability and bridge visibility, then run Scan for APs again." />
+                    @else
+                    @foreach ($groupLabels as $groupKey => [$groupTitle, $badgeLabel])
+                        @php($groupDevices = $deviceGroups[$groupKey])
+                        @if ($groupDevices->isNotEmpty())
+                            <section class="{{ $loop->first ? '' : 'mt-7 border-t border-slate-100 pt-6' }}">
+                                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                    <h4 class="font-black text-slate-900">{{ $groupTitle }}</h4>
+                                    <span class="macho-badge border-slate-200 bg-slate-50 text-slate-600">{{ $groupDevices->count() }} device{{ $groupDevices->count() === 1 ? '' : 's' }}</span>
+                                </div>
+                                <div class="macho-table">
+                                    <table class="min-w-full text-sm">
                             <thead>
                             <tr class="border-b">
                                 <th class="text-left py-3">MAC Address</th>
                                 <th class="text-left py-3">Vendor</th>
-                                <th class="text-left py-3">Category</th>
-                                <th class="text-left py-3">Score</th>
-                                <th class="text-left py-3">DHCP IP</th>
+                                <th class="text-left py-3">Confidence</th>
+                                <th class="text-left py-3">Why</th>
+                                <th class="text-left py-3">IP</th>
                                 <th class="text-right py-3">Action</th>
                             </tr>
                             </thead>
 
                             <tbody>
-                            @forelse ($detectedDevices as $detectedDevice)
+                            @foreach ($groupDevices as $detectedDevice)
                                 <tr class="border-b">
-                                    <td class="py-3 font-mono font-semibold">
+                                    <td class="macho-id py-3 font-semibold">
                                         {{ $detectedDevice->mac_address }}
                                     </td>
 
@@ -247,26 +269,28 @@
                                     </td>
 
                                     <td class="py-3">
-                                        @if ($detectedDevice->device_category === 'likely_ap')
-                                            <x-ui.status-badge status="pending">Likely AP</x-ui.status-badge>
-                                        @elseif ($detectedDevice->device_category === 'ignored')
-                                            <x-ui.status-badge status="unknown">Ignored</x-ui.status-badge>
-                                        @else
-                                            <x-ui.status-badge status="unknown">Client / Unknown</x-ui.status-badge>
-                                        @endif
+                                        <span class="font-black text-slate-900">{{ $detectedDevice->confidence_score }}%</span>
+                                        <span class="ml-1 text-xs text-slate-500">{{ $badgeLabel }}</span>
                                     </td>
 
                                     <td class="py-3">
-                                        {{ $detectedDevice->confidence_score }}%
+                                        <div class="flex max-w-md flex-wrap gap-1.5">
+                                            @foreach (($detectedDevice->detection_reasons ?? []) as $reason)
+                                                <span class="rounded-full bg-cyan-50 px-2 py-1 text-xs font-semibold text-cyan-800">{{ $reason }}</span>
+                                            @endforeach
+                                            @foreach (($detectedDevice->detection_warnings ?? []) as $warning)
+                                                <span class="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">{{ $warning }}</span>
+                                            @endforeach
+                                        </div>
                                     </td>
 
                                     <td class="py-3">
-                                        {{ $detectedDevice->dhcp_ip ?? 'No DHCP' }}
+                                        <span class="macho-id">{{ $detectedDevice->dhcp_ip ?? $detectedDevice->arp_ip ?? 'No IP' }}</span>
                                     </td>
 
                                     <td class="py-3 text-right">
-                                        @if ($canRunOperationalActions && ! $detectedDevice->ignored)
-                                            <div class="flex justify-end gap-2">
+                                        @if ($canRunOperationalActions && ! $detectedDevice->ignored && in_array($detectedDevice->device_category, ['likely_ap', 'possible_ap'], true))
+                                            <div class="macho-table-actions">
                                                 <form method="POST" action="{{ route('detected-devices.confirm-ap', $detectedDevice) }}">
                                                     @csrf
 
@@ -285,23 +309,21 @@
                                                     </button>
                                                 </form>
                                             </div>
-                                        @elseif ($detectedDevice->ignored)
+                                        @elseif ($detectedDevice->ignored || $detectedDevice->device_category === 'ignored')
                                             <span class="text-gray-400 text-xs">Ignored</span>
                                         @else
-                                            <span class="text-gray-400 text-xs">Read only</span>
+                                            <span class="text-gray-400 text-xs">Not an AP candidate</span>
                                         @endif
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="py-10 text-center text-gray-500">
-                                        No devices were detected in this scan. Check MikroTik reachability, then run Scan for APs again.
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
                             </tbody>
                         </table>
-                    </div>
+                                </div>
+                            </section>
+                        @endif
+                    @endforeach
+                    @endif
 
                 </div>
             </div>

@@ -40,6 +40,7 @@ Artisan::command('macho:run-monitoring-scans', function (MonitoringService $moni
 
 Artisan::command('macho:scanner-check', function (ScannerReadinessService $readiness) {
     $checks = $readiness->checks();
+    $scannerMode = config('services.mikrotik.scanner_mode', 'mock');
     $failures = 0;
 
     $pass = fn (string $message) => $this->info('[PASS] ' . $message);
@@ -97,13 +98,13 @@ Artisan::command('macho:scanner-check', function (ScannerReadinessService $readi
         }
     }
 
-    if ($checks['scanner_mode'] === 'real') {
+    if ($scannerMode === 'real') {
         $this->newLine();
-        $this->comment('Field trial next steps (read-only):');
+        $this->output->writeln('Field trial next steps (read-only):');
         $this->line('  1. Confirm the dedicated MikroTik user can SSH and run only the approved print commands.');
         $this->line('  2. Run Test Connection for one gateway before starting Scan for APs.');
         $this->line('  3. Validate router identity, interface counts, and AP candidates against the physical site before confirming APs.');
-        $this->line('  4. Build chains in physical order: gateway-nearest AP first, then each downstream AP.');
+        $this->output->writeln('* Build chains in physical order from the gateway-nearest AP to the downstream APs.');
         $this->warn('Do not use real-mode results as proof of topology until they are checked against the field installation.');
     }
 

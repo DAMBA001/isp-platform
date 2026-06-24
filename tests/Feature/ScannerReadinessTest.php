@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Models\DetectedDevice;
 use App\Models\MikrotikDevice;
 use App\Models\ScanResult;
 use App\Models\Site;
@@ -157,10 +158,72 @@ class ScannerReadinessTest extends TestCase
         ]);
 
         Artisan::call('macho:scanner-check');
+        $output = Artisan::output();
 
-        $this->assertStringContainsString('Field trial next steps (read-only):', Artisan::output());
-        $this->assertStringContainsString('Build chains in physical order', Artisan::output());
-        $this->assertStringNotContainsString('password', strtolower(Artisan::output()));
+        $this->assertStringContainsString('Field trial next steps (read-only):', $output);
+        $this->assertStringContainsString('Build chains in physical order', $output);
+        $this->assertStringNotContainsString('password', strtolower($output));
+    }
+
+    public function test_scan_result_groups_devices_and_displays_detection_reasons(): void
+    {
+        [$owner, $account] = $this->createAccountWithUser('owner');
+        $device = $this->createSiteAndDevice($account);
+        $scan = ScanResult::create([
+            'account_id' => $account->id,
+            'site_id' => $device->site_id,
+            'mikrotik_device_id' => $device->id,
+            'scan_type' => 'free',
+            'scan_status' => 'success',
+            'started_at' => now()->subMinute(),
+            'finished_at' => now(),
+        ]);
+
+        DetectedDevice::create([
+            'account_id' => $account->id,
+            'site_id' => $device->site_id,
+            'mikrotik_device_id' => $device->id,
+            'scan_result_id' => $scan->id,
+            'mac_address' => 'C0:25:E9:10:11:01',
+            'vendor' => 'TP-Link',
+            'source_bridge' => true,
+            'confidence_score' => 90,
+            'device_category' => 'likely_ap',
+            'detection_reasons' => ['Seen in bridge host table', 'Hostname resembles AP, CPE, or radio equipment'],
+            'detection_warnings' => ['Needs field verification.'],
+        ]);
+        DetectedDevice::create([
+            'account_id' => $account->id,
+            'site_id' => $device->site_id,
+            'mikrotik_device_id' => $device->id,
+            'scan_result_id' => $scan->id,
+            'mac_address' => 'AA:BB:CC:DD:EE:01',
+            'vendor' => 'Unknown',
+            'confidence_score' => 0,
+            'device_category' => 'router',
+            'detection_reasons' => ['Gateway interface MAC; not an AP candidate'],
+        ]);
+        DetectedDevice::create([
+            'account_id' => $account->id,
+            'site_id' => $device->site_id,
+            'mikrotik_device_id' => $device->id,
+            'scan_result_id' => $scan->id,
+            'mac_address' => '00:11:22:33:44:55',
+            'vendor' => 'Unknown',
+            'confidence_score' => 0,
+            'device_category' => 'ignored',
+            'ignored' => true,
+            'detection_reasons' => ['Ignored after field review'],
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('scan-results.show', $scan))
+            ->assertOk()
+            ->assertSee('High-confidence AP candidates')
+            ->assertSee('Routers / gateway-like devices')
+            ->assertSee('Ignored devices')
+            ->assertSee('Hostname resembles AP, CPE, or radio equipment')
+            ->assertSee('Gateway interface MAC; not an AP candidate');
     }
 
     public function test_forbidden_command_guard_passes_for_scanner_script(): void
