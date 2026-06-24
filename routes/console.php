@@ -22,7 +22,9 @@ use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Schema;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -218,6 +220,28 @@ Artisan::command('macho:check', function () {
         $pass('Database connection works.');
     } catch (Throwable $exception) {
         $fail('Database connection failed. Check DB_* environment values.');
+    }
+
+    foreach (['accounts', 'plans', 'sites', 'mikrotik_devices', 'scan_results', 'access_points', 'chains', 'fault_detections'] as $table) {
+        if (Schema::hasTable($table)) {
+            $pass('Required table exists: ' . $table . '.');
+        } else {
+            $fail('Required table is missing: ' . $table . '. Run php artisan migrate --force.');
+        }
+    }
+
+    foreach (['home' => 'public landing page', 'setup.index' => 'guided setup', 'health' => 'health endpoint'] as $routeName => $label) {
+        if (Route::has($routeName)) {
+            $pass('Route exists for ' . $label . '.');
+        } else {
+            $fail('Required route is missing for ' . $label . '.');
+        }
+    }
+
+    if (app()->environment('production') && config('app.debug')) {
+        $fail('APP_DEBUG must be false in production.');
+    } elseif (! app()->environment('production')) {
+        $warn('Application is not running in production; verify APP_ENV and APP_DEBUG before deployment.');
     }
 
     $scannerMode = config('services.mikrotik.scanner_mode', 'mock');

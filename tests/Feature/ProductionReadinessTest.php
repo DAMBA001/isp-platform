@@ -56,6 +56,9 @@ class ProductionReadinessTest extends TestCase
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('[PASS] APP_KEY is configured.', $output);
         $this->assertStringContainsString('[PASS] Database connection works.', $output);
+        $this->assertStringContainsString('[PASS] Required table exists: plans.', $output);
+        $this->assertStringContainsString('[PASS] Route exists for public landing page.', $output);
+        $this->assertStringContainsString('[PASS] Route exists for guided setup.', $output);
         $this->assertStringNotContainsString('testing-readiness-key', $output);
         $this->assertStringNotContainsString('DB_PASSWORD', $output);
     }
@@ -91,5 +94,18 @@ class ProductionReadinessTest extends TestCase
         $this->assertStringContainsString('MACHO APP', file_get_contents(base_path('README.md')));
         $this->assertStringContainsString('php artisan macho:check', file_get_contents(base_path('docs/DEPLOYMENT.md')));
         $this->assertStringContainsString('php artisan macho:run-monitoring-scans', file_get_contents(base_path('docs/DEPLOYMENT.md')));
+    }
+
+    public function test_production_and_github_checklists_exist(): void
+    {
+        $productionChecklist = base_path('docs/PRODUCTION_CHECKLIST.md');
+        $githubChecklist = base_path('docs/GITHUB_PUSH_CHECKLIST.md');
+
+        $this->assertFileExists($productionChecklist);
+        $this->assertFileExists($githubChecklist);
+        $this->assertStringContainsString('php artisan migrate --force', file_get_contents($productionChecklist));
+        $this->assertStringContainsString('dedicated least-privilege read-only MikroTik credentials', file_get_contents($productionChecklist));
+        $this->assertStringContainsString('git status --short', file_get_contents($githubChecklist));
+        $this->assertStringContainsString('.env', file_get_contents($githubChecklist));
     }
 }

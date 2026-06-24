@@ -137,9 +137,11 @@ Run:
 
 ```bash
 php artisan macho:check
+php artisan macho:scanner-check
 ```
 
 This checks APP_KEY, database connectivity, scanner configuration, active plans, and writable storage/cache directories.
+It also checks required tables and the public landing, setup, and health routes without changing application or router state.
 
 ## Real MikroTik Scanner Safety
 

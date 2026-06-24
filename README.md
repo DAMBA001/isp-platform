@@ -134,3 +134,5 @@ The reset command targets only `demo@macho.test` / `Makarios Fastnet Demo`.
 ## Deployment
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+Before production deployment or a GitHub push, follow [docs/PRODUCTION_CHECKLIST.md](docs/PRODUCTION_CHECKLIST.md) and [docs/GITHUB_PUSH_CHECKLIST.md](docs/GITHUB_PUSH_CHECKLIST.md).
