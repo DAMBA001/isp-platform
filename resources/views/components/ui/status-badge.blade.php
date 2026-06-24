@@ -3,10 +3,10 @@
 @php
     $normalized = strtolower((string) $status);
     $classes = match ($normalized) {
-        'online', 'active', 'success', 'completed', 'resolved', 'healthy' => 'bg-emerald-100 text-emerald-800',
-        'offline', 'missing', 'failed', 'critical', 'open' => 'bg-red-100 text-red-800',
-        'warning', 'pending', 'flapping' => 'bg-amber-100 text-amber-800',
-        default => 'bg-slate-100 text-slate-700',
+        'online', 'active', 'success', 'completed', 'resolved', 'healthy' => 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        'offline', 'missing', 'failed', 'critical', 'open' => 'border-red-200 bg-red-50 text-red-800',
+        'warning', 'pending', 'flapping' => 'border-amber-200 bg-amber-50 text-amber-800',
+        default => 'border-slate-200 bg-slate-100 text-slate-700',
     };
 @endphp
 

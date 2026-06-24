@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\MikrotikDevice;
+use App\Models\ScanResult;
 use App\Models\Site;
 use App\Models\User;
 use App\Services\ScannerReadinessService;
@@ -110,6 +111,56 @@ class ScannerReadinessTest extends TestCase
             ->assertSee('Step 9:')
             ->assertSee('Return to mock mode if testing is done')
             ->assertSee('artisan macho:scanner-check');
+    }
+
+    public function test_real_mode_field_trial_guidance_is_available_without_changing_scanner_behavior(): void
+    {
+        config(['services.mikrotik.scanner_mode' => 'real']);
+        [$owner, $account] = $this->createAccountWithUser('owner');
+        $device = $this->createSiteAndDevice($account);
+
+        $scan = ScanResult::create([
+            'account_id' => $account->id,
+            'site_id' => $device->site_id,
+            'mikrotik_device_id' => $device->id,
+            'scan_type' => 'free',
+            'scan_status' => 'success',
+            'started_at' => now()->subMinute(),
+            'finished_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('scanner-readiness.index'))
+            ->assertOk()
+            ->assertSee('Field trial checklist')
+            ->assertDontSee('Mock mode: no hardware contact', false)
+            ->assertSee('Real mode: verify results');
+
+        $this->actingAs($owner)
+            ->get(route('scan-results.show', $scan))
+            ->assertOk()
+            ->assertSee('Real-mode validation required')
+            ->assertSee('confidence score identifies a candidate', false);
+
+        $this->actingAs($owner)
+            ->get(route('chains.create'))
+            ->assertOk()
+            ->assertSee('Physical order matters')
+            ->assertSee('position 1', false);
+    }
+
+    public function test_real_mode_scanner_check_prints_field_trial_next_steps(): void
+    {
+        config([
+            'services.mikrotik.scanner_mode' => 'real',
+            'services.mikrotik.python_binary' => 'definitely-missing-python-binary',
+        ]);
+
+        Artisan::call('macho:scanner-check');
+
+        $this->assertStringContainsString('Field trial next steps (read-only):', Artisan::output());
+        $this->assertStringContainsString('Build chains in physical order', Artisan::output());
+        $this->assertStringNotContainsString('password', strtolower(Artisan::output()));
     }
 
     public function test_forbidden_command_guard_passes_for_scanner_script(): void

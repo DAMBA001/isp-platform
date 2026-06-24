@@ -1,10 +1,10 @@
-<nav x-data="{ open: false }" class="border-b border-white/10 bg-slate-950/90 text-white shadow-xl shadow-slate-950/20 backdrop-blur">
+<nav x-data="{ open: false }" class="sticky top-0 z-40 border-b border-white/10 bg-slate-950/85 text-white shadow-2xl shadow-slate-950/30 backdrop-blur-xl">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex">
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
-                        <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 ring-1 ring-cyan-300/20">
+                        <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300/25 via-blue-500/20 to-violet-500/25 ring-1 ring-violet-300/30 shadow-lg shadow-violet-950/40">
                             <x-application-logo class="block h-7 w-auto fill-current text-cyan-300" />
                         </span>
                         <span class="hidden lg:block">
@@ -53,7 +53,7 @@
                     <x-nav-link :href="route('alerts.index')" :active="request()->routeIs('alerts.*')">
                         {{ __('Alerts') }}
                         @if ($navUnreadAlertCount > 0)
-                            <span class="ms-1 rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-black text-white">
+                            <span class="ms-1 rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-black text-white shadow-[0_0_12px_rgba(139,92,246,.55)]">
                                 {{ $navUnreadAlertCount }}
                             </span>
                         @endif
@@ -84,10 +84,10 @@
             <div class="hidden xl:flex xl:items-center xl:ms-6">
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button class="inline-flex items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold leading-4 text-white transition hover:bg-white/10 focus:outline-none">
+                        <button class="inline-flex items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold leading-4 text-white transition hover:border-cyan-300/30 hover:bg-white/10 focus:outline-none">
                             <div class="text-left">
                                 <div>{{ Auth::user()->name }}</div>
-                                <div class="mt-0.5 text-[11px] uppercase tracking-wide text-cyan-300">{{ Auth::user()->role ?? 'viewer' }}</div>
+                                <div class="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-cyan-300">{{ Auth::user()->role ?? 'viewer' }} access</div>
                             </div>
 
                             <div class="ms-1">
@@ -204,7 +204,7 @@
         <div class="border-t border-white/10 pb-1 pt-4">
             <div class="px-4">
                 <div class="text-base font-bold text-white">{{ Auth::user()->name }}</div>
-                <div class="text-sm font-medium text-slate-400">{{ Auth::user()->email }}</div>
+                <div class="text-sm font-medium text-slate-400">{{ Auth::user()->email }} · {{ ucfirst(Auth::user()->role ?? 'viewer') }}</div>
             </div>
 
             <div class="mt-3 space-y-1">

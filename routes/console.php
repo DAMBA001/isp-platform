@@ -97,6 +97,16 @@ Artisan::command('macho:scanner-check', function (ScannerReadinessService $readi
         }
     }
 
+    if ($checks['scanner_mode'] === 'real') {
+        $this->newLine();
+        $this->comment('Field trial next steps (read-only):');
+        $this->line('  1. Confirm the dedicated MikroTik user can SSH and run only the approved print commands.');
+        $this->line('  2. Run Test Connection for one gateway before starting Scan for APs.');
+        $this->line('  3. Validate router identity, interface counts, and AP candidates against the physical site before confirming APs.');
+        $this->line('  4. Build chains in physical order: gateway-nearest AP first, then each downstream AP.');
+        $this->warn('Do not use real-mode results as proof of topology until they are checked against the field installation.');
+    }
+
     if ($failures > 0) {
         $this->error('MACHO APP scanner readiness check finished with ' . $failures . ' failure(s).');
 

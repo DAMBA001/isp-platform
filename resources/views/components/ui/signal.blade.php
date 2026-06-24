@@ -1,0 +1,3 @@
+@props(['status' => 'online', 'label' => null])
+@php $color = in_array($status, ['online', 'healthy', 'active', 'success']) ? 'bg-emerald-400' : (in_array($status, ['warning', 'pending']) ? 'bg-amber-400' : 'bg-red-500'); @endphp
+<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-2 text-xs font-bold text-slate-600']) }}><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full {{ $color }} opacity-60"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full {{ $color }}"></span></span>{{ $label ?? ucfirst($status) }}</span>

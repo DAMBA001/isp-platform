@@ -104,9 +104,7 @@
                                     <td class="py-3 font-semibold text-gray-900">{{ $member->name }}</td>
                                     <td class="py-3">{{ $member->email }}</td>
                                     <td class="py-3">
-                                        <span class="macho-badge {{ $member->role === 'owner' ? 'bg-cyan-100 text-cyan-800' : ($member->role === 'admin' ? 'bg-slate-200 text-slate-900' : 'bg-slate-100 text-slate-700') }}">
-                                            {{ ucfirst($member->role) }}
-                                        </span>
+                                        <x-ui.role-badge :role="$member->role" />
                                     </td>
                                     <td class="py-3">{{ $member->last_login_at?->diffForHumans() ?? 'Never' }}</td>
                                     <td class="py-3">{{ $member->created_at?->format('Y-m-d') }}</td>

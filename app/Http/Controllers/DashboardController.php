@@ -10,6 +10,7 @@ use App\Models\MikrotikDevice;
 use App\Models\ScanResult;
 use App\Models\Site;
 use App\Services\AlertService;
+use App\Services\DashboardInsightService;
 use App\Services\OnboardingService;
 use App\Services\PlanLimitService;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, PlanLimitService $planLimits, OnboardingService $onboarding, AlertService $alerts): View
+    public function index(Request $request, PlanLimitService $planLimits, OnboardingService $onboarding, AlertService $alerts, DashboardInsightService $insights): View
     {
         $account = $request->user()->account;
 
@@ -40,6 +41,7 @@ class DashboardController extends Controller
         $latestMonitoringScan = null;
         $chainsWithActiveFaultsCount = 0;
         $healthyChainsCount = 0;
+        $dashboardInsights = ['scan_trend' => array_fill(0, 7, 0), 'fault_trend' => array_fill(0, 7, 0), 'labels' => [], 'ap_statuses' => [], 'alert_severity' => [], 'monitoring_coverage' => 0, 'ap_confirmation_rate' => 0, 'health_score' => 0];
 
         if ($account) {
             $planSummary = $planLimits->limitSummary($account);
@@ -108,6 +110,8 @@ class DashboardController extends Controller
                 ->latest()
                 ->limit(5)
                 ->get();
+
+            $dashboardInsights = $insights->forAccount($account->id);
         }
 
         return view('dashboard', [
@@ -131,6 +135,7 @@ class DashboardController extends Controller
             'latestMonitoringScan' => $latestMonitoringScan,
             'chainsWithActiveFaultsCount' => $chainsWithActiveFaultsCount,
             'healthyChainsCount' => $healthyChainsCount,
+            'dashboardInsights' => $dashboardInsights,
         ]);
     }
 }

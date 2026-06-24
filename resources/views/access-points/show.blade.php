@@ -5,24 +5,21 @@
     @endphp
 
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                    {{ $accessPoint->name }}
-                </h2>
-                <p class="text-sm text-gray-500 mt-1">
-                    {{ $accessPoint->mac_address }}
-                </p>
+                <p class="macho-section-title text-cyan-300">AP inventory</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">{{ $accessPoint->name }}</h2>
+                <p class="macho-id mt-2 text-sm text-slate-300">{{ $accessPoint->mac_address }}</p>
             </div>
 
-            <div class="flex gap-2">
+            <div class="macho-page-actions">
                 <a href="{{ route('access-points.index', ['site' => $accessPoint->site_id]) }}"
-                   class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                   class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
                     Back to APs
                 </a>
 
                 <a href="{{ route('sites.show', $accessPoint->site) }}"
-                   class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                   class="macho-primary-action">
                     Open Site
                 </a>
             </div>
@@ -39,22 +36,22 @@
             @endif
 
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Status</p>
                     <p class="text-2xl font-bold text-gray-900">{{ ucfirst($accessPoint->status) }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Site</p>
                     <p class="text-lg font-bold text-gray-900">{{ $accessPoint->site?->name ?? 'N/A' }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">MikroTik</p>
                     <p class="text-lg font-bold text-gray-900">{{ $accessPoint->mikrotikDevice?->name ?? 'N/A' }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Chain</p>
                     <p class="text-lg font-bold text-gray-900">
                         {{ $accessPoint->chainNode?->chain?->name ?? 'Unassigned' }}
@@ -63,12 +60,12 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="lg:col-span-2 bg-white shadow-sm sm:rounded-lg">
+                <div class="macho-card lg:col-span-2">
                     <div class="p-6">
                         <h3 class="text-lg font-bold text-gray-900 mb-4">AP Details</h3>
 
                         @if (! $canManageOperationalData)
-                            <div class="p-4 bg-gray-50 text-gray-700 rounded-md text-sm">
+                            <div class="macho-panel-muted text-sm text-slate-700">
                                 This role can view AP inventory but cannot update AP metadata.
                             </div>
                         @else
@@ -132,7 +129,7 @@
                     </div>
                 </div>
 
-                <div class="bg-white shadow-sm sm:rounded-lg">
+                <div class="macho-card">
                     <div class="p-6">
                         <h3 class="text-lg font-bold text-gray-900 mb-4">Inventory Snapshot</h3>
 

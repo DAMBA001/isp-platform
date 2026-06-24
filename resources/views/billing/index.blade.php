@@ -20,7 +20,7 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="macho-card-dark">
+            <div class="macho-card-dark macho-purple-wash">
                 <div class="p-6">
                     <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                         <div>
@@ -61,12 +61,13 @@
                             </p>
                         </div>
                     </div>
+                    <div class="mt-6 flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 p-4"><x-ui.progress-ring :value="is_numeric($summary['sites']['max'] ?? null) && ($summary['sites']['max'] ?? 0) > 0 ? (($summary['sites']['used'] ?? 0) / $summary['sites']['max']) * 100 : 0" class="bg-white/10" /><div><p class="font-black text-white">Site capacity signal</p><p class="mt-1 text-sm text-slate-300">Usage is tracked live against the active plan limit.</p></div></div>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 @foreach ($plans as $plan)
-                    <div class="rounded-2xl border bg-white p-6 shadow-sm {{ ($summary['plan']?->id ?? null) === $plan->id ? 'border-cyan-400 ring-4 ring-cyan-100' : 'border-slate-200' }}">
+                    <div class="macho-card relative overflow-hidden p-6 {{ ($summary['plan']?->id ?? null) === $plan->id ? 'border-violet-400 ring-4 ring-violet-100 macho-purple-glow' : '' }}">
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h3 class="text-lg font-bold text-gray-900">{{ $plan->name }}</h3>
@@ -94,6 +95,10 @@
                                 <dd class="font-semibold text-gray-900">{{ $plan->max_aps }}</dd>
                             </div>
                         </dl>
+
+                        @if (($summary['plan']?->id ?? null) === $plan->id && $plan->max_sites > 0)
+                            <div class="mt-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Site capacity used</p><x-ui.progress-bar class="mt-2" :value="(($summary['sites']['used'] ?? 0) / $plan->max_sites) * 100" /></div>
+                        @endif
 
                         <button type="button"
                                 class="macho-secondary-action mt-6 w-full cursor-not-allowed opacity-70">

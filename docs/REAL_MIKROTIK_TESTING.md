@@ -63,6 +63,14 @@ Then verify readiness:
 6. Open the scan result and confirm gateway health, detected devices, likely APs, and clients are shown.
 7. Confirm APs only after reviewing the results.
 
+## Field Trial Validation
+
+Start with one known gateway during a maintenance window. Test Connection must succeed before Scan for APs. For every real-mode scan, compare the reported router identity, interface counts, candidate MAC addresses, and AP location with the physical installation. A likely-AP confidence score is a triage signal only; it does not prove a device is an AP or establish its topology.
+
+Build a chain in physical order from the MikroTik outward: position 1 is the AP physically nearest the gateway, then each actual downstream cable or wireless-backhaul hop. Do not use scan order, a MAC address, DHCP order, or confidence score to infer this path. Fault Check depends on the order being field-verified.
+
+After a trial, record discrepancies, leave uncertain candidates unconfirmed, and return to mock mode when real scanning is no longer needed.
+
 ## Expected Outputs
 
 Test Connection should show a success message if SSH authentication works.

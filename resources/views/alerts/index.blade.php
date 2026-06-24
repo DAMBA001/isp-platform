@@ -32,7 +32,7 @@
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             @if (session('success'))
-                <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-md">
+                <div class="macho-flash-success">
                     {{ session('success') }}
                 </div>
             @endif
@@ -105,20 +105,20 @@
                                         <td class="py-3">{{ $alert->related_type ? $alert->related_type . ' #' . $alert->related_id : 'N/A' }}</td>
                                         <td class="py-3">{{ $alert->created_at->diffForHumans() }}</td>
                                         <td class="py-3 text-right">
-                                            <div class="flex justify-end gap-3">
+                                            <div class="macho-table-actions">
                                                 @if ($alert->related_type === 'FaultDetection' && $alert->related_id)
                                                     <a href="{{ route('faults.index') }}"
-                                                       class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                       class="macho-inline-link">
                                                         View faults
                                                     </a>
                                                 @elseif ($alert->related_type === 'ScanResult' && $alert->related_id)
                                                     <a href="{{ route('scan-results.show', $alert->related_id) }}"
-                                                       class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                       class="macho-inline-link">
                                                         View scan
                                                     </a>
                                                 @elseif ($alert->site)
                                                     <a href="{{ route('sites.show', $alert->site) }}"
-                                                       class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                       class="macho-inline-link">
                                                         View site
                                                     </a>
                                                 @endif
@@ -128,7 +128,7 @@
                                                         @csrf
 
                                                         <button type="submit"
-                                                                class="text-gray-700 hover:text-gray-900 font-semibold">
+                                                                class="macho-inline-link">
                                                             Mark read
                                                         </button>
                                                     </form>

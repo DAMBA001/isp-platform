@@ -31,7 +31,7 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
             @if (session('success'))
-                <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-md">
+                <div class="macho-flash-success">
                     {{ session('success') }}
                 </div>
             @endif
@@ -92,11 +92,11 @@
                                     <tr class="border-b">
                                         <td class="py-3 font-semibold">{{ $accessPoint->name }}</td>
 
-                                        <td class="py-3 font-mono">{{ $accessPoint->mac_address }}</td>
+                                        <td class="macho-id py-3">{{ $accessPoint->mac_address }}</td>
 
                                         <td class="py-3">
                                             <a href="{{ route('sites.show', $accessPoint->site) }}"
-                                               class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                               class="macho-inline-link">
                                                 {{ $accessPoint->site?->name ?? 'N/A' }}
                                             </a>
                                         </td>
@@ -119,7 +119,7 @@
 
                                         <td class="py-3 text-right">
                                             <a href="{{ route('access-points.show', $accessPoint) }}"
-                                               class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                               class="macho-inline-link">
                                                 Open
                                             </a>
                                         </td>

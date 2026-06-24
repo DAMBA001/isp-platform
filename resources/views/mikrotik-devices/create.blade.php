@@ -14,7 +14,7 @@
     <div class="py-8">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
 
-            <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">
+            <div class="macho-alert macho-alert-warning mb-5 font-medium">
                 Use read-only MikroTik credentials. MACHO APP stores the password encrypted and only runs approved read-only scanner commands.
             </div>
 
@@ -90,9 +90,9 @@
                             <x-input-error :messages="$errors->get('connection_type')" class="mt-2" />
                         </div>
 
-                        <div class="mt-6 flex items-center justify-between">
+                        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <a href="{{ route('sites.show', $site) }}"
-                               class="text-sm text-gray-600 hover:text-gray-900">
+                               class="macho-inline-link text-sm">
                                 Cancel
                             </a>
 

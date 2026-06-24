@@ -6,11 +6,12 @@
     $compact = $compact ?? false;
 @endphp
 
-<div class="space-y-4">
+<div class="space-y-5">
     @if (! $compact)
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <h3 class="text-lg font-black text-slate-950">Network Map</h3>
+                <p class="macho-section-title">Path telemetry</p>
+                <h3 class="mt-1 text-xl font-black tracking-tight text-slate-950">Network Map</h3>
                 <p class="text-sm text-gray-500">
                     Gateway-to-AP path used by Fault Check to identify likely break points.
                 </p>
@@ -25,17 +26,17 @@
     @endif
 
     @if ($hasOpenFault && $fault->firstMissingAp)
-        <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+        <div class="macho-alert macho-alert-danger">
             <span class="font-semibold">Likely break point: {{ $fault->firstMissingAp->name }}.</span>
             Downstream APs may be unreachable because they depend on this AP.
         </div>
     @endif
 
-    <div class="overflow-x-auto">
-        <div class="flex items-stretch gap-3 min-w-max pb-1">
-            <div class="w-56 rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-xl shadow-slate-950/20">
-                <p class="text-xs uppercase tracking-wide text-gray-300">Gateway</p>
-                <p class="mt-1 font-bold">{{ $chain->mikrotikDevice?->name ?? 'MikroTik Gateway' }}</p>
+    <div class="macho-grid-depth overflow-x-auto rounded-2xl border border-slate-200 bg-slate-950 p-4 shadow-inner shadow-slate-900/30">
+        <div class="flex min-w-max items-stretch gap-4 pb-1">
+            <div class="w-60 rounded-2xl border border-violet-300/30 bg-gradient-to-br from-cyan-400/20 via-slate-950 to-violet-900/30 p-5 text-white shadow-xl shadow-violet-950/30">
+                <p class="text-[11px] font-black uppercase tracking-[.18em] text-cyan-200">Gateway</p>
+                <p class="mt-2 font-black">{{ $chain->mikrotikDevice?->name ?? 'MikroTik Gateway' }}</p>
                 <p class="mt-1 text-xs text-gray-300">{{ $chain->mikrotikDevice?->host ?? 'No host' }}</p>
                 <p class="mt-2 text-xs">
                     {{ ucfirst($chain->mikrotikDevice?->status ?? 'unknown') }}
@@ -66,16 +67,16 @@
                     }
                 @endphp
 
-                <div class="flex items-center text-cyan-500 font-black" aria-hidden="true">-&gt;</div>
+                <div class="flex items-center text-2xl font-black text-cyan-300" aria-hidden="true"><span class="sr-only">-&gt;</span><svg class="h-8 w-10" viewBox="0 0 40 20"><path class="macho-network-link" d="M2 10h30m-7-6 7 6-7 6" fill="none" stroke="currentColor" stroke-width="2" /></svg></div>
 
-                <div class="w-60 rounded-2xl border-2 {{ $nodeClasses }} p-4 shadow-sm">
+                <div class="w-64 rounded-2xl border-2 {{ $nodeClasses }} p-5 shadow-lg shadow-slate-950/20">
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <p class="text-xs uppercase tracking-wide text-gray-500">AP {{ $node->position }}</p>
-                            <p class="mt-1 font-bold">{{ $ap?->name ?? 'Missing AP record' }}</p>
+                            <p class="text-[11px] font-black uppercase tracking-[.14em] text-gray-500">AP node {{ $node->position }}</p>
+                            <p class="mt-1 font-black">{{ $ap?->name ?? 'Missing AP record' }}</p>
                         </div>
 
-                        <span class="px-2 py-1 {{ $badgeClasses }} rounded text-xs font-semibold">
+                        <span class="rounded-full px-2 py-1 {{ $badgeClasses }} text-[10px] font-black uppercase tracking-wide">
                             {{ $pathLabel }}
                         </span>
                     </div>
@@ -98,4 +99,5 @@
             title="No APs are in this chain yet"
             message="Add confirmed APs in upstream/downstream order so Fault Check can analyze this path." />
     @endif
+    <div class="flex flex-wrap gap-3 text-xs font-bold text-slate-500"><span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400"></i>Healthy path</span><span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400"></i>Affected downstream</span><span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-red-500"></i>Likely fault point</span></div>
 </div>

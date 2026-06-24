@@ -91,9 +91,9 @@
                             <x-input-error :messages="$errors->get('description')" class="mt-2" />
                         </div>
 
-                        <div class="mt-6 flex items-center justify-between">
+                        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <a href="{{ route('chains.show', $chain) }}"
-                               class="text-sm text-gray-600 hover:text-gray-900">
+                               class="macho-inline-link text-sm">
                                 Cancel
                             </a>
 

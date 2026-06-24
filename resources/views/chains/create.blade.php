@@ -7,7 +7,7 @@
                     Create Chain
                 </h2>
                 <p class="mt-2 text-sm">
-                    Define an ordered AP path for a site.
+                    Define the physical AP path from the MikroTik gateway outward.
                 </p>
             </div>
 
@@ -22,6 +22,10 @@
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
             <div class="macho-card">
                 <div class="p-6">
+                    <div class="macho-alert macho-alert-warning mb-6">
+                        <h3 class="font-black text-amber-950">Physical order matters</h3>
+                        <p class="mt-2 text-sm text-amber-900">Create the chain for the real installation, not the order devices appear in a scan. Add the AP nearest the MikroTik as position 1, then add each downstream AP in the order signal, cable, or wireless backhaul actually travels.</p>
+                    </div>
                     <form method="POST" action="{{ route('chains.store') }}">
                         @csrf
 
@@ -94,9 +98,9 @@
                             <x-input-error :messages="$errors->get('description')" class="mt-2" />
                         </div>
 
-                        <div class="mt-6 flex items-center justify-between">
+                        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <a href="{{ route('chains.index') }}"
-                               class="text-sm text-gray-600 hover:text-gray-900">
+                               class="macho-inline-link text-sm">
                                 Cancel
                             </a>
 

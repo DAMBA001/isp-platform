@@ -7,497 +7,124 @@
     @endphp
 
     <x-slot name="header">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
-                <p class="macho-section-title text-cyan-300">Network operations center</p>
-                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
-                    {{ auth()->user()->account?->company_name ?? 'MACHO APP Dashboard' }}
-                </h2>
-                <p class="mt-2 text-sm">
-                    Live command view for MikroTik gateways, AP chains, monitoring, faults, and alerts.
-                </p>
+                <p class="macho-section-title">Network operations center</p>
+                <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <h2 class="macho-page-title">{{ auth()->user()->account?->company_name ?? 'MACHO APP Dashboard' }}</h2>
+                    <x-ui.role-badge :role="auth()->user()->role ?? 'viewer'" />
+                </div>
+                <p class="mt-3 max-w-2xl text-sm">Live intelligence for MikroTik gateways, AP paths, monitoring, fault detection, and alerts.</p>
             </div>
-
-            <div class="flex gap-2">
-                <a href="{{ route('sites.index') }}"
-                   class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">
-                    View Sites
-                </a>
-
-                @if ($canManageOperationalData)
-                    <a href="{{ route('sites.create') }}"
-                       class="macho-primary-action">
-                        Add Site
-                    </a>
-                @endif
+            <div class="flex flex-wrap gap-3">
+                <a href="{{ route('sites.index') }}" class="macho-dark-action">Open sites</a>
+                @if ($canManageOperationalData)<a href="{{ route('sites.create') }}" class="macho-primary-action">Add site</a>@endif
             </div>
         </div>
     </x-slot>
 
     <div class="py-8">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <div class="max-w-7xl mx-auto space-y-6">
+            @if (session('success'))<x-ui.alert-banner>{{ session('success') }}</x-ui.alert-banner>@endif
+            @if (session('error'))<x-ui.alert-banner tone="danger">{{ session('error') }}</x-ui.alert-banner>@endif
 
-            @if (session('success'))
-                <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-md">
-                    {{ session('success') }}
-                </div>
-            @endif
-
-            @if (session('error'))
-                <div class="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-md">
-                    {{ session('error') }}
-                </div>
-            @endif
-
-            <div class="macho-card-dark mb-6">
-                <div class="p-6">
-                    <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <section class="macho-card-dark macho-grid-depth macho-purple-wash macho-tilt">
+                <div class="relative p-6 sm:p-8">
+                    <div class="grid gap-7 lg:grid-cols-[1.4fr_.8fr] lg:items-center">
                         <div>
-                            <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">Next recommended action</p>
-                            <h3 class="mt-1 text-xl font-black text-white">
-                                Welcome{{ auth()->user()->account ? ', ' . auth()->user()->account->company_name : '' }}
-                            </h3>
-                            <p class="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                                Signed in as {{ ucfirst(auth()->user()->role ?? 'viewer') }}
-                            </p>
-
-                            <p class="mt-3 max-w-2xl text-slate-300">
-                                {{ $setupProgress['next_action']['label'] ?? 'Start by creating a site, then add your MikroTik gateway under that site.' }}
-                            </p>
+                            <p class="text-[11px] font-black uppercase tracking-[.2em] text-cyan-300">Command center / live account posture</p>
+                            <h3 class="mt-3 text-3xl font-black tracking-tight sm:text-4xl">{{ $setupProgress['next_action']['label'] ?? 'Your network is ready for its next move.' }}</h3>
+                            <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300">MACHO APP keeps discovery, gateway health, AP chains, and faults in one operational view—without writing to your network.</p>
+                            <div class="mt-6 flex flex-wrap gap-3">
+                                @if ($canManageOperationalData || $canRunOperationalActions)<a href="{{ $setupProgress['next_action']['url'] ?? route('sites.index') }}" class="macho-primary-action">{{ $setupProgress['next_action']['action'] ?? 'Open sites' }}</a>@endif
+                                <a href="{{ route('alerts.index') }}" class="macho-dark-action">{{ $unreadAlertCount }} unread alerts</a>
+                            </div>
                         </div>
-
-                        <div class="flex flex-wrap gap-3">
-                            @if ($canManageOperationalData || $canRunOperationalActions)
-                                <a href="{{ $setupProgress['next_action']['url'] ?? route('sites.index') }}"
-                                   class="macho-primary-action px-5 py-3">
-                                    {{ $setupProgress['next_action']['action'] ?? 'Open Sites' }}
-                                </a>
-                            @endif
-
-                            <a href="{{ route('sites.index') }}"
-                               class="macho-secondary-action border-white/20 bg-white/10 px-5 py-3 text-white hover:bg-white/15">
-                                Manage Sites
-                            </a>
+                        <div class="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur">
+                            <p class="text-xs font-bold uppercase tracking-[.16em] text-slate-400">Setup signal</p>
+                            <div class="mt-3 flex items-center justify-between gap-4"><x-ui.progress-ring :value="$setupProgress['percentage'] ?? 0" class="bg-white/10" /><p class="max-w-[10rem] text-right text-sm text-cyan-200">Setup Progress: {{ $setupProgress['completed'] ?? 0 }}/{{ $setupProgress['total'] ?? 0 }} complete</p></div>
+                            <x-ui.progress-bar class="mt-5" :value="$setupProgress['percentage'] ?? 0" />
+                            <p class="mt-4 text-xs leading-5 text-slate-300">Signed in with {{ ucfirst(auth()->user()->role ?? 'viewer') }} access. Operational actions remain role-aware.</p>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
+
+            <section>
+                <div class="mb-3 flex items-center justify-between"><h3 class="macho-section-title">Network at a glance</h3><span class="text-xs font-bold text-slate-500">Live account totals</span></div>
+                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <x-ui.stat-card label="Sites" :value="$sitesCount" icon="sites" :href="route('sites.index')" hint="Open site operations" />
+                    <x-ui.stat-card label="MikroTiks" :value="$mikrotiksCount" icon="router" :href="route('sites.index')" hint="Gateway inventory" />
+                    <x-ui.stat-card label="Confirmed APs" :value="$accessPointsCount" icon="wifi" :href="route('access-points.index')" hint="Open AP inventory" />
+                    <x-ui.stat-card label="Chains" :value="$chainsCount" icon="network" :href="route('chains.index')" hint="View network paths" />
+                    <x-ui.stat-card label="Open Faults" :value="$openFaultsCount" icon="fault" :href="route('faults.index')" hint="Review fault queue" />
+                    <x-ui.stat-card label="Recent Scans" :value="$recentScansCount" icon="scan" :href="route('scans.index')" hint="Last 7 days" />
+                    <x-ui.stat-card label="Latest Scan" :value="$latestScan?->created_at?->diffForHumans() ?? 'Never'" icon="health" :href="route('scans.index')" hint="View Scan History" />
+                    <x-ui.stat-card label="Plan" :value="$planSummary['plan_name'] ?? 'No Plan'" icon="billing" :href="$canManageBilling ? route('billing.index') : null" hint="Plan usage and limits" />
+                </div>
+            </section>
+
+            <section class="macho-card overflow-hidden">
+                <div class="grid gap-6 p-6 lg:grid-cols-[.75fr_1.25fr] lg:p-8">
+                    <div class="flex flex-col justify-between rounded-2xl bg-slate-950 p-6 text-white">
+                        <div><p class="text-[11px] font-black uppercase tracking-[.2em] text-cyan-300">Network Intelligence</p><h3 class="mt-2 text-2xl font-black">Account health score</h3><p class="mt-2 text-sm leading-6 text-slate-300">A live posture signal from open faults and monitoring coverage.</p></div>
+                        <div class="mt-6 flex items-center gap-5"><x-ui.progress-ring :value="$dashboardInsights['health_score']" class="bg-white/10" /><div><x-ui.signal :status="$dashboardInsights['health_score'] >= 75 ? 'healthy' : 'warning'" label="Health signal" /><p class="mt-2 text-sm text-slate-300">{{ $dashboardInsights['monitoring_coverage'] }}% gateway monitoring coverage</p></div></div>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2 macho-purple-wash">
+                        <div class="macho-panel macho-purple-edge"><div class="flex items-center justify-between"><p class="macho-kpi-label">Scan activity</p><x-ui.icon name="scan" class="h-5 w-5 text-violet-600" /></div><x-ui.sparkline class="mt-4" :values="$dashboardInsights['scan_trend']" color="#8b5cf6" /><p class="text-xs font-bold text-slate-500">Last 7 days</p></div>
+                        <div class="macho-panel"><div class="flex items-center justify-between"><p class="macho-kpi-label">Fault trend</p><x-ui.icon name="fault" class="h-5 w-5 text-red-500" /></div><x-ui.sparkline class="mt-4" :values="$dashboardInsights['fault_trend']" color="#ef4444" /><p class="text-xs font-bold text-slate-500">Last 7 days</p></div>
+                        <div class="macho-panel"><p class="macho-kpi-label">AP confirmation</p><div class="mt-3 flex items-center gap-4"><x-ui.progress-ring :value="$dashboardInsights['ap_confirmation_rate']" size="h-16 w-16" /><p class="text-sm text-slate-500">Confirmed inventory coverage</p></div></div>
+                        <div class="macho-panel"><p class="macho-kpi-label">Alert severity mix</p><div class="mt-4 flex h-3 overflow-hidden rounded-full bg-slate-100"><span class="bg-red-500" style="width: {{ array_sum($dashboardInsights['alert_severity']) ? ($dashboardInsights['alert_severity']['critical'] / array_sum($dashboardInsights['alert_severity']) * 100) : 0 }}%"></span><span class="bg-amber-400" style="width: {{ array_sum($dashboardInsights['alert_severity']) ? ($dashboardInsights['alert_severity']['warning'] / array_sum($dashboardInsights['alert_severity']) * 100) : 0 }}%"></span><span class="bg-cyan-400 flex-1"></span></div><p class="mt-3 text-xs text-slate-500">Critical {{ $dashboardInsights['alert_severity']['critical'] }} · Warning {{ $dashboardInsights['alert_severity']['warning'] }}</p></div>
+                    </div>
+                </div>
+            </section>
 
             @if ($setupProgress)
-                <div class="macho-card mb-6">
-                    <div class="p-6">
-                        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                            <div>
-                                <h3 class="text-lg font-black text-slate-950">Getting Started</h3>
-                                <p class="mt-1 text-sm text-gray-500">
-                                    Setup Progress: {{ $setupProgress['completed'] }}/{{ $setupProgress['total'] }} complete
-                                </p>
-                            </div>
-
-                            <div class="md:text-right">
-                                <p class="text-3xl font-black text-slate-950">{{ $setupProgress['percentage'] }}%</p>
-                                <p class="text-xs text-gray-500">account setup</p>
-                            </div>
-                        </div>
-
-                        <x-ui.progress-bar class="mt-4" :value="$setupProgress['percentage']" />
-
-                        <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-                            @foreach ($setupProgress['steps'] as $step)
-                                <a href="{{ $step['url'] }}"
-                                   class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-cyan-200 hover:bg-cyan-50/50">
-                                    <div>
-                                        <p class="font-semibold text-gray-900">{{ $step['label'] }}</p>
-                                        <p class="mt-1 text-xs text-gray-500">{{ $step['action'] }}</p>
-                                    </div>
-
-                                    @if ($step['completed'])
-                                        <x-ui.status-badge status="completed" />
-                                    @else
-                                        <x-ui.status-badge status="pending" />
-                                    @endif
-                                </a>
-                            @endforeach
-                        </div>
+                <x-ui.card title="Getting Started" subtitle="Finish these milestones to move from account setup to full network visibility.">
+                    <div class="grid gap-3 md:grid-cols-2">
+                        @foreach ($setupProgress['steps'] as $step)
+                            <a href="{{ $step['url'] }}" class="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-cyan-300 hover:bg-cyan-50">
+                                <div><p class="font-bold text-slate-950">{{ $step['label'] }}</p><p class="mt-1 text-xs text-slate-500">{{ $step['action'] }}</p></div>
+                                <x-ui.status-badge :status="$step['completed'] ? 'completed' : 'pending'" />
+                            </a>
+                        @endforeach
                     </div>
-                </div>
+                </x-ui.card>
             @endif
 
-            <div class="mb-3">
-                <h3 class="macho-section-title">Operations Summary</h3>
+            <div class="grid gap-6 xl:grid-cols-3">
+                <x-ui.card class="xl:col-span-2" title="Network health" subtitle="Continuous monitoring and fault posture across your active infrastructure.">
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <div class="macho-panel"><x-ui.signal status="{{ $monitoringEnabledCount > 0 ? 'online' : 'pending' }}" label="Monitoring enabled" /><p class="macho-kpi-value">{{ $monitoringEnabledCount }}</p><p class="mt-2 text-xs text-slate-500">Gateways on schedule</p></div>
+                        <div class="macho-panel"><p class="macho-kpi-label">Due scans</p><p class="macho-kpi-value">{{ $dueMonitoringScansCount }}</p><p class="mt-2 text-xs text-slate-500">Awaiting monitoring cycle</p></div>
+                        <div class="macho-panel"><p class="macho-kpi-label">Healthy chains</p><p class="macho-kpi-value text-emerald-700">{{ $healthyChainsCount }}</p><p class="mt-2 text-xs text-slate-500">{{ $chainsWithActiveFaultsCount }} with active faults</p></div>
+                    </div>
+                    <div class="mt-5 flex flex-wrap gap-3"><a href="{{ route('sites.index') }}" class="macho-secondary-action">Manage gateways</a><a href="{{ route('chains.index') }}" class="macho-secondary-action">View Chains</a><a href="{{ route('faults.index') }}" class="macho-secondary-action">View faults</a><a href="{{ route('reports.index') }}" class="macho-secondary-action">Open Reports</a></div>
+                </x-ui.card>
+                <x-ui.card title="Plan usage" subtitle="Current account capacity.">
+                    @foreach (['sites' => 'Sites', 'mikrotiks' => 'MikroTiks', 'aps' => 'Confirmed APs'] as $key => $label)
+                        <div class="{{ $loop->first ? '' : 'mt-5' }}"><div class="flex justify-between gap-4 text-sm"><span class="font-bold text-slate-800">{{ $label }}</span><span class="text-slate-500">{{ $planSummary[$key]['used'] ?? 0 }} / {{ $planSummary[$key]['max'] ?? 'Unlimited' }}</span></div><x-ui.progress-bar class="mt-2" :value="is_numeric($planSummary[$key]['max'] ?? null) && ($planSummary[$key]['max'] ?? 0) > 0 ? (($planSummary[$key]['used'] ?? 0) / $planSummary[$key]['max']) * 100 : 0" /></div>
+                    @endforeach
+                    @if ($canManageBilling)<a href="{{ route('billing.index') }}" class="macho-primary-action mt-6 w-full">Open billing</a>@endif
+                </x-ui.card>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-4 mb-6">
-                <a href="{{ route('sites.index') }}"
-                   class="macho-kpi block">
-                    <p class="text-sm text-gray-500">Sites</p>
-                    <p class="text-3xl font-bold text-gray-900">{{ $sitesCount }}</p>
-                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Open sites →</p>
-                </a>
-
-                <a href="{{ route('sites.index') }}"
-                   class="macho-kpi block">
-                    <p class="text-sm text-gray-500">MikroTiks</p>
-                    <p class="text-3xl font-bold text-gray-900">{{ $mikrotiksCount }}</p>
-                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Manage gateways -></p>
-                </a>
-
-                <a href="{{ route('access-points.index') }}"
-                   class="macho-kpi block">
-                    <p class="text-sm text-gray-500">Confirmed APs</p>
-                    <p class="text-3xl font-bold text-gray-900">{{ $accessPointsCount }}</p>
-                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Open inventory -></p>
-                </a>
-
-                <a href="{{ route('chains.index') }}"
-                   class="macho-kpi block">
-                    <p class="text-sm text-gray-500">Chains</p>
-                    <p class="text-3xl font-bold text-gray-900">{{ $chainsCount }}</p>
-                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Build chains -></p>
-                </a>
-
-                <a href="{{ route('faults.index') }}"
-                   class="macho-kpi block">
-                    <p class="text-sm text-gray-500">Open Faults</p>
-                    <p class="text-3xl font-bold text-gray-900">{{ $openFaultsCount }}</p>
-                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Review faults -></p>
-                </a>
-
-                <a href="{{ route('scans.index') }}"
-                   class="macho-kpi block">
-                    <p class="text-sm text-gray-500">Recent Scans</p>
-                    <p class="text-3xl font-bold text-gray-900">{{ $recentScansCount }}</p>
-                    <p class="mt-2 text-xs text-indigo-600 font-semibold">Last 7 days -></p>
-                </a>
-
-                <a href="{{ route('scans.index') }}"
-                   class="macho-kpi block">
-                    <p class="text-sm text-gray-500">Latest Scan</p>
-                    <p class="text-lg font-bold text-gray-900">
-                        {{ $latestScan?->created_at?->diffForHumans() ?? 'Never' }}
-                    </p>
-                    <p class="mt-2 text-xs text-indigo-600 font-semibold">View history -></p>
-                </a>
-
-                <div class="macho-kpi">
-                    <p class="text-sm text-gray-500">Plan</p>
-                    <p class="text-xl font-bold text-gray-900">
-                        {{ $planSummary['plan_name'] ?? 'No Plan' }}
-                    </p>
-                    <div class="mt-3 space-y-1 text-xs text-gray-600">
-                        <p>Sites: {{ $planSummary['sites']['used'] ?? $sitesCount }} / {{ $planSummary['sites']['max'] ?? 'Unlimited' }}</p>
-                        <p>MikroTiks: {{ $planSummary['mikrotiks']['used'] ?? $mikrotiksCount }} / {{ $planSummary['mikrotiks']['max'] ?? 'Unlimited' }}</p>
-                        <p>APs: {{ $planSummary['aps']['used'] ?? $accessPointsCount }} / {{ $planSummary['aps']['max'] ?? 'Unlimited' }}</p>
-                    </div>
-                    @if ($canManageBilling)
-                        <a href="{{ route('billing.index') }}"
-                           class="mt-3 inline-block text-xs text-indigo-600 font-semibold hover:text-indigo-800">
-                            Open Billing ->
-                        </a>
-                    @endif
-                </div>
-            </div>
-
-            <div class="bg-white shadow-sm sm:rounded-lg mb-6 border border-gray-100">
-                <div class="p-6">
-                    <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                        <div>
-                            <h3 class="text-lg font-bold text-gray-900">Continuous Monitoring</h3>
-                            <p class="mt-1 text-sm text-gray-500">
-                                Scheduled scans for plans that include continuous monitoring. {{ $monitoringEnabledCount }} MikroTik{{ $monitoringEnabledCount === 1 ? '' : 's' }} enabled.
-                            </p>
-                        </div>
-
-                        <a href="{{ route('sites.index') }}"
-                           class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">
-                            Manage Gateways
-                        </a>
-                    </div>
-
-                    <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Monitoring Enabled</p>
-                            <p class="mt-2 text-3xl font-bold text-gray-900">{{ $monitoringEnabledCount }}</p>
-                        </div>
-
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Due Scans</p>
-                            <p class="mt-2 text-3xl font-bold text-gray-900">{{ $dueMonitoringScansCount }}</p>
-                        </div>
-
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Latest Monitoring Scan</p>
-                            <p class="mt-2 text-lg font-bold text-gray-900">
-                                {{ $latestMonitoringScan?->created_at?->diffForHumans() ?? 'Never' }}
-                            </p>
-                            <p class="mt-1 text-xs text-gray-500">
-                                {{ $latestMonitoringScan ? ucfirst($latestMonitoringScan->scan_status) : 'No scheduled scans yet' }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-white shadow-sm sm:rounded-lg mb-6 border border-gray-100">
-                <div class="p-6">
-                    <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                        <div>
-                            <h3 class="text-lg font-bold text-gray-900">Network Health</h3>
-                            <p class="mt-1 text-sm text-gray-500">
-                                Fault Check analyzes AP chains for likely break points.
-                            </p>
-                        </div>
-
-                        <div class="flex gap-2">
-                            <a href="{{ route('chains.index') }}"
-                               class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">
-                                View Chains
-                            </a>
-                            <a href="{{ route('faults.index') }}"
-                               class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
-                                View Faults
-                            </a>
-                        </div>
-                    </div>
-
-                    <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Total Chains</p>
-                            <p class="mt-2 text-3xl font-bold text-gray-900">{{ $chainsCount }}</p>
-                        </div>
-
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Healthy Chains</p>
-                            <p class="mt-2 text-3xl font-bold text-green-700">{{ $healthyChainsCount }}</p>
-                        </div>
-
-                        <div class="border border-gray-200 rounded-lg p-4">
-                            <p class="text-sm text-gray-500">Chains With Active Faults</p>
-                            <p class="mt-2 text-3xl font-bold text-red-700">{{ $chainsWithActiveFaultsCount }}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-white shadow-sm sm:rounded-lg mb-6 border border-gray-100">
-                <div class="p-6">
-                    <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                        <div>
-                            <h3 class="text-lg font-bold text-gray-900">Alerts</h3>
-                            <p class="mt-1 text-sm text-gray-500">
-                                {{ $unreadAlertCount }} unread alert{{ $unreadAlertCount === 1 ? '' : 's' }}
-                            </p>
-                        </div>
-
-                        <a href="{{ route('alerts.index') }}"
-                           class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">
-                            Open Alerts
-                        </a>
-                    </div>
-
-                    @if ($recentHighAlerts->count() === 0)
-                        <div class="mt-4 p-4 bg-gray-50 border border-dashed border-gray-300 rounded-lg text-sm text-gray-600">
-                            No recent warning or critical alerts. Urgent scan, gateway, and fault issues will appear here.
-                        </div>
+            <div class="grid gap-6 xl:grid-cols-2">
+                <x-ui.table-shell title="Priority alerts" subtitle="Warning and critical conditions needing operator attention.">
+                    @if ($recentHighAlerts->isEmpty())<x-ui.empty-state title="All clear" message="No recent warning or critical alerts are waiting for review." />
                     @else
-                        <div class="mt-4 overflow-x-auto">
-                            <table class="min-w-full text-sm">
-                                <thead>
-                                <tr class="border-b">
-                                    <th class="text-left py-3">Severity</th>
-                                    <th class="text-left py-3">Title</th>
-                                    <th class="text-left py-3">Site</th>
-                                    <th class="text-left py-3">Created</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                @foreach ($recentHighAlerts as $alert)
-                                    <tr class="border-b">
-                                        <td class="py-3">{{ ucfirst($alert->severity) }}</td>
-                                        <td class="py-3 font-semibold">{{ $alert->title }}</td>
-                                        <td class="py-3">{{ $alert->site?->name ?? 'N/A' }}</td>
-                                        <td class="py-3">{{ $alert->created_at->diffForHumans() }}</td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
+                        <div class="macho-table"><table><thead><tr><th>Severity</th><th>Alert</th><th>Site</th><th>Raised</th></tr></thead><tbody>@foreach ($recentHighAlerts as $alert)<tr><td><x-ui.severity-badge :severity="$alert->severity" /></td><td class="font-bold">{{ $alert->title }}</td><td>{{ $alert->site?->name ?? 'N/A' }}</td><td>{{ $alert->created_at->diffForHumans() }}</td></tr>@endforeach</tbody></table></div>
                     @endif
-                </div>
+                    <a href="{{ route('alerts.index') }}" class="macho-secondary-action mt-4">Open alerts</a>
+                </x-ui.table-shell>
+                <x-ui.table-shell title="Recent Activity" subtitle="A concise operator timeline across the account.">
+                    @if ($recentEvents->isEmpty())<x-ui.empty-state title="No activity yet" message="Tests, scans, confirmations, and fault checks will appear here." />
+                    @else
+                        <div class="space-y-3">@foreach ($recentEvents as $event)<div class="flex gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3"><x-ui.severity-badge :severity="$event->severity" /><div class="min-w-0"><p class="font-bold text-slate-900">{{ $event->title }}</p><p class="mt-1 truncate text-xs text-slate-500">{{ $event->message }}</p></div><p class="ms-auto shrink-0 text-xs text-slate-500">{{ $event->created_at->diffForHumans() }}</p></div>@endforeach</div>
+                    @endif
+                    <a href="{{ route('activity.index') }}" class="macho-secondary-action mt-4">View activity</a>
+                </x-ui.table-shell>
             </div>
-
-            @if ($recentFaults->count() > 0)
-                <div class="bg-white shadow-sm sm:rounded-lg mb-6">
-                    <div class="p-6">
-                        <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-lg font-bold text-gray-900">Recent Faults</h3>
-
-                            <a href="{{ route('faults.index') }}"
-                               class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
-                                View all
-                            </a>
-                        </div>
-
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-sm">
-                                <thead>
-                                <tr class="border-b">
-                                    <th class="text-left py-3">Site</th>
-                                    <th class="text-left py-3">Chain</th>
-                                    <th class="text-left py-3">Result</th>
-                                    <th class="text-left py-3">First Missing AP</th>
-                                    <th class="text-right py-3">Action</th>
-                                </tr>
-                                </thead>
-
-                                <tbody>
-                                @foreach ($recentFaults as $fault)
-                                    <tr class="border-b">
-                                        <td class="py-3">{{ $fault->site?->name ?? 'N/A' }}</td>
-                                        <td class="py-3 font-semibold">{{ $fault->chain?->name ?? 'N/A' }}</td>
-                                        <td class="py-3">{{ ucfirst(str_replace('_', ' ', $fault->fault_type)) }}</td>
-                                        <td class="py-3">{{ $fault->firstMissingAp?->name ?? 'None' }}</td>
-                                        <td class="py-3 text-right">
-                                            @if ($fault->chain)
-                                                <a href="{{ route('chains.show', $fault->chain) }}"
-                                                   class="text-indigo-600 hover:text-indigo-800 font-semibold">
-                                                    View Chain
-                                                </a>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
-            @if ($recentEvents->count() > 0)
-                <div class="bg-white shadow-sm sm:rounded-lg mb-6">
-                    <div class="p-6">
-                        <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-lg font-bold text-gray-900">Recent Activity</h3>
-
-                            <a href="{{ route('activity.index') }}"
-                               class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
-                                View all
-                            </a>
-                        </div>
-
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-sm">
-                                <thead>
-                                <tr class="border-b">
-                                    <th class="text-left py-3">Severity</th>
-                                    <th class="text-left py-3">Title</th>
-                                    <th class="text-left py-3">Site</th>
-                                    <th class="text-left py-3">Created</th>
-                                </tr>
-                                </thead>
-
-                                <tbody>
-                                @foreach ($recentEvents as $event)
-                                    <tr class="border-b">
-                                        <td class="py-3">{{ ucfirst($event->severity) }}</td>
-                                        <td class="py-3 font-semibold">{{ $event->title }}</td>
-                                        <td class="py-3">{{ $event->site?->name ?? 'N/A' }}</td>
-                                        <td class="py-3">{{ $event->created_at->diffForHumans() }}</td>
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
-            <div class="bg-white shadow-sm sm:rounded-lg border border-gray-100">
-                <div class="p-6">
-                    <h3 class="text-lg font-bold text-gray-900">Quick Actions</h3>
-                    <p class="mt-1 text-sm text-gray-500">Jump into the most common operations without changing your current account scope.</p>
-
-                    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                        @if ($canManageOperationalData)
-                            <a href="{{ route('sites.create') }}"
-                               class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                                <h4 class="font-bold text-gray-900">Create Site</h4>
-                                <p class="text-sm text-gray-500 mt-1">
-                                    Add a network location like Kiwanga Zone or Main Site.
-                                </p>
-                            </a>
-
-                            <a href="{{ route('sites.index') }}"
-                               class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                                <h4 class="font-bold text-gray-900">Add MikroTik</h4>
-                                <p class="text-sm text-gray-500 mt-1">
-                                    Open a site and add a MikroTik gateway.
-                                </p>
-                            </a>
-                        @endif
-
-                        <a href="{{ route('access-points.index') }}"
-                           class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                            <h4 class="font-bold text-gray-900">View AP Inventory</h4>
-                            <p class="text-sm text-gray-500 mt-1">
-                                Browse confirmed access points from scan results.
-                            </p>
-                        </a>
-
-                        <a href="{{ route('chains.index') }}"
-                           class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                            <h4 class="font-bold text-gray-900">Build Chains</h4>
-                            <p class="text-sm text-gray-500 mt-1">
-                                Arrange confirmed APs in upstream/downstream order.
-                            </p>
-                        </a>
-
-                        <a href="{{ route('faults.index') }}"
-                           class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                            <h4 class="font-bold text-gray-900">View Faults</h4>
-                            <p class="text-sm text-gray-500 mt-1">
-                                Review open and recent chain fault detections.
-                            </p>
-                        </a>
-
-                        <a href="{{ route('scans.index') }}"
-                           class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                            <h4 class="font-bold text-gray-900">View Scan History</h4>
-                            <p class="text-sm text-gray-500 mt-1">
-                                Inspect previous scan results and fault counts.
-                            </p>
-                        </a>
-
-                        <a href="{{ route('activity.index') }}"
-                           class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                            <h4 class="font-bold text-gray-900">View Activity</h4>
-                            <p class="text-sm text-gray-500 mt-1">
-                                Review recent account operations and events.
-                            </p>
-                        </a>
-
-                        @if ($canManageBilling)
-                            <a href="{{ route('billing.index') }}"
-                               class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                                <h4 class="font-bold text-gray-900">View Billing</h4>
-                                <p class="text-sm text-gray-500 mt-1">
-                                    Check plan limits and account usage.
-                                </p>
-                            </a>
-                        @endif
-
-                        <a href="{{ route('reports.index') }}"
-                           class="block p-5 border border-gray-200 rounded-lg hover:bg-gray-50">
-                            <h4 class="font-bold text-gray-900">Open Reports</h4>
-                            <p class="text-sm text-gray-500 mt-1">
-                                View operational reports and CSV exports.
-                            </p>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
         </div>
     </div>
 </x-app-layout>

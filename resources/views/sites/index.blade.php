@@ -29,7 +29,7 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
             @if (session('success'))
-                <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-md">
+                <div class="macho-flash-success">
                     {{ session('success') }}
                 </div>
             @endif
@@ -90,15 +90,15 @@
                                         </td>
 
                                         <td class="py-3 text-right">
-                                            <div class="flex justify-end gap-3">
+                                            <div class="macho-table-actions">
                                                 <a href="{{ route('sites.show', $site) }}"
-                                                   class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                                   class="macho-inline-link">
                                                     Open Site
                                                 </a>
 
                                                 @if ($canManageOperationalData)
                                                     <a href="{{ route('mikrotik-devices.create', $site) }}"
-                                                       class="text-green-700 hover:text-green-900 font-semibold">
+                                                       class="macho-inline-link">
                                                         Add MikroTik
                                                     </a>
                                                 @endif

@@ -10,7 +10,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <p class="macho-section-title text-cyan-300">Site command view</p>
-                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
+                <h2 class="macho-page-title mt-1">
                     {{ $site->name }}
                 </h2>
                 <p class="mt-2 text-sm">
@@ -50,20 +50,20 @@
             @endif
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">MikroTiks</p>
                     <p class="text-3xl font-black text-slate-950">{{ $site->mikrotikDevices->count() }}</p>
                 </div>
 
                 <a href="{{ route('access-points.index', ['site' => $site->id]) }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Confirmed APs</p>
                     <p class="text-3xl font-bold">{{ $site->accessPoints->count() }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Open AP inventory -></p>
                 </a>
 
                 <a href="{{ route('chains.index', ['site' => $site->id]) }}"
-                   class="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition block">
+                   class="macho-kpi block">
                     <p class="text-sm text-gray-500">Chains</p>
                     <p class="text-3xl font-bold">{{ $site->chains->count() }}</p>
                     <p class="mt-2 text-xs text-indigo-600 font-semibold">Open chains -></p>
@@ -318,7 +318,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mt-6 border border-gray-100">
+            <div class="macho-card overflow-hidden mt-6">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>

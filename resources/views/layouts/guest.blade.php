@@ -15,7 +15,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-slate-900 antialiased">
-        <div class="macho-app-shell min-h-screen flex flex-col items-center justify-center px-4 py-8">
+        <div class="macho-app-shell macho-grid-depth min-h-screen flex flex-col items-center justify-center px-4 py-8">
             <div class="mb-6 text-center">
                 <a href="/" class="inline-flex items-center justify-center rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
                     <x-application-logo class="h-14 w-14 fill-current text-cyan-300" />
@@ -26,7 +26,7 @@
                 </p>
             </div>
 
-            <div class="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-white/95 px-6 py-6 shadow-2xl shadow-slate-950/30 backdrop-blur">
+            <div class="macho-purple-glow w-full max-w-md overflow-hidden rounded-2xl border border-violet-200/30 bg-white/95 px-6 py-6 shadow-2xl shadow-slate-950/30 backdrop-blur">
                 {{ $slot }}
             </div>
         </div>

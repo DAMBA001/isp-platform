@@ -24,8 +24,9 @@
                     ['title' => 'Site Health Report', 'text' => 'Site-level counts, latest scans, faults, and unread alerts.', 'url' => route('reports.site-health'), 'csv' => null],
                     ['title' => 'Chain Map Report', 'text' => 'Visual chain maps for gateway-to-AP paths.', 'url' => route('reports.chain-maps'), 'csv' => null],
                 ] as $report)
-                    <div class="macho-card p-6 transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg">
-                        <h3 class="text-lg font-black text-slate-950">{{ $report['title'] }}</h3>
+                    <div class="macho-card group relative overflow-hidden p-6 transition hover:-translate-y-1 hover:border-cyan-300 hover:shadow-xl">
+                        <div class="absolute right-0 top-0 h-20 w-20 rounded-bl-[3rem] bg-gradient-to-br from-cyan-100 via-blue-100 to-violet-100 opacity-70"></div>
+                        <div class="relative flex items-start gap-3"><span class="grid h-10 w-10 place-items-center rounded-xl bg-cyan-50 text-cyan-700"><x-ui.icon name="report" class="h-5 w-5" /></span><h3 class="pt-1 text-lg font-black text-slate-950">{{ $report['title'] }}</h3></div>
                         <p class="mt-2 text-sm text-gray-500">{{ $report['text'] }}</p>
 
                         <div class="mt-5 flex flex-wrap gap-2">
@@ -37,7 +38,7 @@
                             @if ($report['csv'])
                                 <a href="{{ $report['csv'] }}"
                                    class="macho-secondary-action">
-                                    Export CSV
+                                    <x-ui.icon name="report" class="mr-1 h-4 w-4" /> Export CSV
                                 </a>
                             @endif
                         </div>

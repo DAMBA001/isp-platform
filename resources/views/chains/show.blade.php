@@ -7,7 +7,8 @@
     <x-slot name="header">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+                <p class="macho-section-title text-cyan-300">Chain diagnostics</p>
+                <h2 class="macho-page-title mt-1">
                     {{ $chain->name }}
                 </h2>
                 <p class="text-sm text-gray-500 mt-1">
@@ -17,13 +18,13 @@
 
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('chains.index') }}"
-                   class="px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-sm font-semibold hover:bg-gray-200">
+                   class="macho-dark-action">
                     Back to Chains
                 </a>
 
                 @if ($canRunOperationalActions)
                     <a href="{{ route('chains.edit', $chain) }}"
-                       class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">
+                       class="macho-primary-action">
                         Edit Chain
                     </a>
 
@@ -31,7 +32,7 @@
                         @csrf
 
                         <button type="submit"
-                                class="px-4 py-2 bg-gray-900 text-white rounded-md text-sm font-semibold hover:bg-black">
+                                class="macho-dark-action">
                             Run Fault Check
                         </button>
                     </form>
@@ -56,28 +57,28 @@
             @endif
 
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">APs in Chain</p>
                     <p class="text-3xl font-bold text-gray-900">{{ $chain->nodes->count() }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Status</p>
                     <p class="text-2xl font-bold text-gray-900">{{ ucfirst($chain->status) }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Site</p>
                     <p class="text-lg font-bold text-gray-900">{{ $chain->site?->name ?? 'N/A' }}</p>
                 </div>
 
-                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="macho-kpi">
                     <p class="text-sm text-gray-500">Source MikroTik</p>
                     <p class="text-lg font-bold text-gray-900">{{ $chain->mikrotikDevice?->name ?? 'N/A' }}</p>
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mb-6 border border-gray-100">
+            <div class="macho-card overflow-hidden mb-6">
                 <div class="p-6">
                     @include('chains.partials.map', [
                         'chain' => $chain,
@@ -86,7 +87,7 @@
                 </div>
             </div>
 
-            <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mb-6 border border-gray-100">
+            <div class="macho-card overflow-hidden mb-6">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>
@@ -153,13 +154,13 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div class="lg:col-span-2 bg-white shadow-sm sm:rounded-lg overflow-hidden border border-gray-100">
+                <div class="lg:col-span-2 macho-card overflow-hidden">
                     <div class="p-6">
                         <div class="flex items-center justify-between mb-4">
                             <div>
                                 <h3 class="text-lg font-bold text-gray-900">Ordered AP Path</h3>
                                 <p class="text-sm text-gray-500">
-                                    Position 1 is closest to the MikroTik; higher positions are further downstream.
+                                    Position 1 is closest to the MikroTik; higher positions are further downstream. Verify this against the physical cable or wireless backhaul path—scan confidence and MAC order do not establish topology.
                                 </p>
                             </div>
                         </div>
@@ -231,9 +232,11 @@
                     </div>
                 </div>
 
-                <div class="bg-white shadow-sm sm:rounded-lg border border-gray-100">
+                <div class="macho-card">
                     <div class="p-6">
                         <h3 class="text-lg font-bold text-gray-900 mb-4">Add AP to Chain</h3>
+
+                        <p class="mb-4 text-sm text-slate-600">Add the next physical hop only. Confirm its field location and upstream AP before saving; this order drives downstream fault analysis.</p>
 
                         @if (! $canRunOperationalActions)
                             <div class="p-4 bg-gray-50 text-gray-700 rounded-md text-sm">

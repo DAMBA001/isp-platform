@@ -1,14 +1,19 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Create Site
-        </h2>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p class="macho-section-title text-cyan-300">Network footprint</p>
+                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">Create Site</h2>
+                <p class="mt-2 text-sm">Start a monitored location, then add its read-only gateway.</p>
+            </div>
+            <a href="{{ route('sites.index') }}" class="macho-secondary-action border-white/20 bg-white/10 text-white hover:bg-white/15">Back to Sites</a>
+        </div>
     </x-slot>
 
     <div class="py-8">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
 
-            <div class="bg-white shadow-sm sm:rounded-lg">
+            <div class="macho-card">
                 <div class="p-6">
                     <form method="POST" action="{{ route('sites.store') }}">
                         @csrf
@@ -46,9 +51,9 @@
                             <x-input-error :messages="$errors->get('description')" class="mt-2" />
                         </div>
 
-                        <div class="mt-6 flex items-center justify-between">
+                        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <a href="{{ route('sites.index') }}"
-                               class="text-sm text-gray-600 hover:text-gray-900">
+                               class="macho-inline-link text-sm">
                                 Cancel
                             </a>
 

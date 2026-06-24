@@ -8,7 +8,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <p class="macho-section-title text-cyan-300">Scan analysis</p>
-                <h2 class="mt-1 text-2xl font-black tracking-tight leading-tight">
+                <h2 class="macho-page-title mt-1">
                     Scan Result
                 </h2>
                 <p class="mt-2 text-sm">
@@ -35,6 +35,15 @@
             @if (session('error'))
                 <div class="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-md">
                     {{ session('error') }}
+                </div>
+            @endif
+
+            @if (config('services.mikrotik.scanner_mode') === 'real')
+                <div class="macho-alert macho-alert-warning mb-6">
+                    <h3 class="font-black text-amber-950">Real-mode validation required</h3>
+                    <p class="mt-2 text-sm text-amber-900">
+                        Treat this scan as field evidence, not confirmed topology. Before confirming an AP, compare the router identity, gateway counts, MAC address, device location, and physical installation. A confidence score identifies a candidate; it does not prove AP role or upstream/downstream order.
+                    </p>
                 </div>
             @endif
 
@@ -208,12 +217,12 @@
                         <div>
                             <h3 class="text-lg font-bold text-gray-900">Detected Devices</h3>
                             <p class="text-sm text-gray-500">
-                                Confirm likely APs into inventory or ignore devices that are not part of your AP network.
+                                Confirm likely APs into inventory only after validating them against the physical site; ignore devices that are not part of your AP network.
                             </p>
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <div class="macho-table">
                         <table class="min-w-full text-sm">
                             <thead>
                             <tr class="border-b">
@@ -239,17 +248,11 @@
 
                                     <td class="py-3">
                                         @if ($detectedDevice->device_category === 'likely_ap')
-                                            <span class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs">
-                                                Likely AP
-                                            </span>
+                                            <x-ui.status-badge status="pending">Likely AP</x-ui.status-badge>
                                         @elseif ($detectedDevice->device_category === 'ignored')
-                                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
-                                                Ignored
-                                            </span>
+                                            <x-ui.status-badge status="unknown">Ignored</x-ui.status-badge>
                                         @else
-                                            <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
-                                                Client / Unknown
-                                            </span>
+                                            <x-ui.status-badge status="unknown">Client / Unknown</x-ui.status-badge>
                                         @endif
                                     </td>
 
@@ -268,7 +271,7 @@
                                                     @csrf
 
                                                     <button type="submit"
-                                                            class="px-3 py-2 bg-green-600 text-white rounded-md text-xs font-semibold hover:bg-green-700">
+                                                            class="macho-primary-action px-3 py-2 text-xs">
                                                         Confirm AP
                                                     </button>
                                                 </form>
@@ -277,7 +280,7 @@
                                                     @csrf
 
                                                     <button type="submit"
-                                                            class="px-3 py-2 bg-gray-700 text-white rounded-md text-xs font-semibold hover:bg-gray-800">
+                                                            class="macho-secondary-action px-3 py-2 text-xs">
                                                         Ignore
                                                     </button>
                                                 </form>

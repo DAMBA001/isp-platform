@@ -3,111 +3,78 @@
 @tailwind utilities;
 
 @layer base {
-    html {
-        @apply bg-slate-950;
-    }
-
-    body {
-        @apply bg-slate-950 text-slate-900;
-    }
-
-    ::selection {
-        @apply bg-cyan-200 text-slate-950;
-    }
+    html { @apply bg-[#07111f]; }
+    body { @apply bg-[#07111f] font-sans text-slate-900 antialiased; }
+    ::selection { @apply bg-violet-300 text-slate-950; }
+    :focus-visible { @apply outline-none ring-2 ring-violet-300 ring-offset-2; }
 }
 
 @layer components {
     .macho-app-shell {
-        background:
-            radial-gradient(circle at top left, rgba(34, 211, 238, 0.14), transparent 34rem),
-            linear-gradient(180deg, #07111f 0%, #0f172a 19rem, #eef2f7 19rem, #f8fafc 100%);
+        min-height: 100vh;
+        background: radial-gradient(circle at 12% -8%, rgba(34,211,238,.20), transparent 27rem), radial-gradient(circle at 86% 8%, rgba(139,92,246,.14), transparent 31rem), linear-gradient(180deg, #07111f 0, #0b1728 22rem, #e8eef6 22rem, #f4f7fb 100%);
     }
+    .macho-grid-depth { background-image: linear-gradient(rgba(148,163,184,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.10) 1px, transparent 1px); background-size: 28px 28px; animation: macho-grid-drift 20s linear infinite; }
+    .macho-network-link { stroke-dasharray: 7 9; animation: macho-flow 1.8s linear infinite; }
+    .macho-tilt { transform: perspective(900px) rotateX(0deg); transition: transform .25s ease, box-shadow .25s ease; }
+    .macho-tilt:hover { transform: perspective(900px) rotateX(1.5deg) translateY(-4px); }
+    .macho-purple-glow { box-shadow: 0 0 0 1px rgba(168,85,247,.24), 0 18px 44px -26px rgba(109,40,217,.42); }
+    .macho-purple-edge { position: relative; overflow: hidden; }
+    .macho-purple-edge::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: linear-gradient(#a78bfa, #6d28d9); }
+    .macho-purple-icon { @apply bg-violet-50 text-violet-700 ring-1 ring-violet-200; }
+    .macho-purple-wash { background: radial-gradient(circle at top right, rgba(139,92,246,.20), transparent 52%); }
+    .macho-graph-purple { stroke: #8b5cf6; filter: drop-shadow(0 0 4px rgba(139,92,246,.38)); }
+    @keyframes macho-grid-drift { to { background-position: 28px 28px; } }
+    @keyframes macho-flow { to { stroke-dashoffset: -32; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+    .macho-page-header { @apply relative overflow-hidden border-b border-white/10 bg-slate-950/55 text-white shadow-2xl shadow-slate-950/25 backdrop-blur-xl; }
+    .macho-page-header::after { content: ''; @apply pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-300/50 via-violet-400/50 to-transparent; }
+    .macho-page-header h1, .macho-page-header h2 { @apply text-white; }
+    .macho-page-header p { @apply text-slate-300; }
+    .macho-page-title { @apply text-3xl font-black tracking-tight text-white sm:text-4xl; }
+    .macho-section-title { @apply text-[11px] font-black uppercase tracking-[0.2em] text-cyan-700; }
+    .macho-page-header .macho-section-title { @apply text-cyan-300; }
 
-    .macho-page-header {
-        @apply border-b border-white/10 bg-slate-950 text-white shadow-2xl shadow-slate-950/20;
-    }
+    .macho-card { @apply rounded-2xl border border-white/70 bg-white/90 shadow-[0_18px_50px_-30px_rgba(15,23,42,.45)] backdrop-blur; }
+    .macho-card-dark { @apply relative overflow-hidden rounded-2xl border border-white/10 bg-slate-950 text-white shadow-2xl shadow-slate-950/30; background-image: radial-gradient(circle at top right, rgba(139,92,246,.18), transparent 22rem), radial-gradient(circle at 25% 0, rgba(34,211,238,.12), transparent 20rem), linear-gradient(135deg, rgba(15,23,42,.96), rgba(8,47,73,.91)); }
+    .macho-card-dark::after { content: ''; @apply pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-200/70 to-transparent; }
+    .macho-panel { @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/60; }
+    .macho-panel-muted { @apply rounded-xl border border-slate-200 bg-slate-50/80 p-4; }
+    .macho-kpi { @apply relative overflow-hidden rounded-2xl border border-white/80 bg-white p-5 shadow-[0_14px_34px_-24px_rgba(15,23,42,.45)] transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_20px_42px_-24px_rgba(109,40,217,.28)]; }
+    .macho-kpi::before { content: ''; @apply absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600; }
+    .macho-kpi-label { @apply text-xs font-bold uppercase tracking-[0.13em] text-slate-500; }
+    .macho-kpi-value { @apply mt-3 text-3xl font-black tracking-tight text-slate-950; }
 
-    .macho-page-header h1,
-    .macho-page-header h2 {
-        @apply text-white;
-    }
+    .macho-primary-action { @apply inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-cyan-400 via-sky-500 to-violet-500 px-4 py-2.5 text-sm font-black text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:from-cyan-300 hover:to-violet-400 focus:ring-violet-300; }
+    .macho-secondary-action { @apply inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-cyan-50 hover:text-slate-950 focus:ring-cyan-300; }
+    .macho-dark-action { @apply inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-bold text-white shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/15 focus:ring-cyan-300; }
+    .macho-danger-action { @apply inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-red-700 focus:ring-red-300; }
+    .macho-badge { @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wide; }
+    .macho-alert { @apply rounded-xl border p-4 text-sm shadow-sm; }
+    .macho-alert-success { @apply border-emerald-200 bg-emerald-50 text-emerald-900; }
+    .macho-alert-danger { @apply border-red-200 bg-red-50 text-red-900; }
+    .macho-alert-warning { @apply border-amber-200 bg-amber-50 text-amber-950; }
 
-    .macho-page-header p {
-        @apply text-slate-300;
-    }
-
-    .macho-card {
-        @apply rounded-xl border border-slate-200/80 bg-white/95 shadow-sm shadow-slate-200/70 backdrop-blur;
-    }
-
-    .macho-card-dark {
-        @apply rounded-xl border border-white/10 bg-slate-950 text-white shadow-xl shadow-slate-950/20;
-    }
-
-    .macho-section-title {
-        @apply text-xs font-bold uppercase tracking-[0.16em] text-slate-500;
-    }
-
-    .macho-kpi {
-        @apply rounded-xl border border-slate-200/80 bg-white/95 p-5 shadow-sm shadow-slate-200/70 transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg hover:shadow-cyan-100/60;
-    }
-
-    .macho-primary-action {
-        @apply inline-flex items-center justify-center rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-sm shadow-cyan-500/25 transition hover:bg-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-300 focus:ring-offset-2 focus:ring-offset-slate-950;
-    }
-
-    .macho-secondary-action {
-        @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-cyan-300 focus:ring-offset-2;
-    }
-
-    .macho-danger-action {
-        @apply inline-flex items-center justify-center rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-300 focus:ring-offset-2;
-    }
-
-    .macho-badge {
-        @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold;
-    }
-
-    .macho-table {
-        @apply overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm;
-    }
-
-    .macho-table > table {
-        @apply min-w-[44rem];
-    }
-
-    .macho-empty {
-        @apply rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-8 text-center;
-    }
-
-    .macho-progress {
-        @apply h-2 overflow-hidden rounded-full bg-slate-200;
-    }
-
-    .macho-progress-fill {
-        @apply h-full rounded-full bg-cyan-500;
-    }
-
-    body .bg-white.shadow-sm,
-    body .bg-white.shadow-md {
-        border-color: rgb(226 232 240 / 0.8);
-        box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.06);
-    }
-
-    body table thead tr,
-    body .border-b:first-child {
-        @apply border-slate-200;
-    }
-
-    body table th {
-        @apply text-xs font-bold uppercase tracking-wide text-slate-500;
-    }
-
-    body table td {
-        @apply text-slate-700;
-    }
-
-    .macho-app-shell main > .py-8 > .max-w-7xl {
-        @apply px-4 sm:px-6 lg:px-8;
-    }
+    .macho-table { @apply overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm; }
+    .macho-table > table { @apply min-w-[44rem] divide-y divide-slate-100; }
+    .macho-table thead { @apply bg-slate-950 text-white; }
+    .macho-table th { @apply px-4 py-3 text-left text-[11px] font-black uppercase tracking-[0.14em] text-slate-300; }
+    .macho-table td { @apply px-4 py-3.5 align-middle text-sm text-slate-700; }
+    .macho-table tbody tr { @apply transition hover:bg-cyan-50/60; }
+    .macho-table td { overflow-wrap: anywhere; }
+    .macho-table .macho-id { @apply whitespace-nowrap font-mono text-xs tracking-tight; overflow-wrap: normal; }
+    .macho-table .macho-table-actions { @apply flex flex-wrap justify-end gap-x-3 gap-y-2 whitespace-nowrap; }
+    .macho-empty { @apply rounded-2xl border border-dashed border-slate-300 bg-gradient-to-br from-slate-50 to-cyan-50/40 p-9 text-center; }
+    .macho-progress { @apply h-2.5 overflow-hidden rounded-full bg-slate-200 shadow-inner; }
+    .macho-progress-fill { @apply h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-violet-500 shadow-[0_0_12px_rgba(139,92,246,.48)]; }
+    .macho-app-shell main > .py-8 > .max-w-7xl { @apply px-4 sm:px-6 lg:px-8; }
+    .macho-app-shell main input:not([type=checkbox]), .macho-app-shell main select, .macho-app-shell main textarea { @apply rounded-xl border-slate-300 bg-white shadow-sm focus:border-violet-500 focus:ring-violet-500; }
+    .macho-form-label { @apply text-sm font-bold text-slate-700; }
+    .macho-form-help { @apply mt-1 text-xs leading-5 text-slate-500; }
+    .macho-flash-success { @apply mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 shadow-sm; }
+    .macho-inline-link { @apply font-bold text-cyan-700 transition hover:text-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-300 focus:ring-offset-2; }
+    .macho-page-actions { @apply flex flex-wrap items-center gap-2; }
+    .macho-app-shell main table:not(.macho-table table) thead tr { @apply border-slate-200; }
+    .macho-app-shell main table:not(.macho-table table) th { @apply text-xs font-black uppercase tracking-wide text-slate-500; }
+    .macho-app-shell main table:not(.macho-table table) td { @apply text-slate-700; }
 }

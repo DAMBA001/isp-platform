@@ -13,11 +13,34 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="rounded-2xl border border-amber-300/30 bg-amber-100/90 p-5 shadow-sm">
+            <div class="macho-alert macho-alert-warning macho-purple-edge flex gap-4">
+                <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-200 text-amber-900"><x-ui.icon name="shield" class="h-6 w-6" /></span>
+                <div>
                 <h3 class="font-black text-amber-950">Read-only safety notice</h3>
                 <p class="mt-2 text-sm text-amber-900">
                     Use read-only MikroTik credentials. MACHO APP only runs read-only scanner commands and does not change Hotspot, PPPoE, RADIUS, queues, firewall, NAT, IP pools, bridge ports, scripts, schedulers, or billing systems.
                 </p>
+                </div>
+            </div>
+
+            <div class="macho-card p-6">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                        <p class="macho-section-title">Field trial checklist</p>
+                        <h3 class="mt-1 text-lg font-black text-slate-950">Start with one gateway and verify every result in the field</h3>
+                    </div>
+                    <x-ui.status-badge :status="$checks['scanner_mode'] === 'real' ? 'warning' : 'pending'">
+                        {{ $checks['scanner_mode'] === 'real' ? 'Real mode: verify results' : 'Mock mode: no hardware contact' }}
+                    </x-ui.status-badge>
+                </div>
+                <ol class="mt-5 grid gap-3 text-sm text-slate-700 md:grid-cols-2">
+                    <li class="macho-panel-muted"><span class="font-black text-cyan-700">1. Scope</span><br>Choose one low-risk gateway and a maintenance window; do not begin with the whole network.</li>
+                    <li class="macho-panel-muted"><span class="font-black text-cyan-700">2. Credentials</span><br>Use a dedicated read-only SSH user. Never enter an administrator or shared billing account.</li>
+                    <li class="macho-panel-muted"><span class="font-black text-cyan-700">3. Connectivity</span><br>Run Test Connection first. Confirm host, port, VPN/routing, and firewall reachability from this app server.</li>
+                    <li class="macho-panel-muted"><span class="font-black text-cyan-700">4. Scan validation</span><br>Compare router identity, interface counts, and AP candidates with the physical installation before confirming anything.</li>
+                    <li class="macho-panel-muted"><span class="font-black text-cyan-700">5. Physical order</span><br>Record APs from the gateway outward; do not infer cable or wireless hop order from a MAC address or confidence score.</li>
+                    <li class="macho-panel-muted"><span class="font-black text-cyan-700">6. Roll back safely</span><br>Keep mock mode for demos. After the trial, return to <span class="font-mono">MIKROTIK_SCANNER_MODE=mock</span> if real scanning is not continuing.</li>
+                </ol>
             </div>
 
             <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -100,11 +123,11 @@
                         <li><span class="font-semibold">Step 1:</span> Set <span class="font-mono">MIKROTIK_SCANNER_MODE=real</span>.</li>
                         <li><span class="font-semibold">Step 2:</span> Configure <span class="font-mono">PYTHON_BINARY</span>.</li>
                         <li><span class="font-semibold">Step 3:</span> Install Paramiko.</li>
-                        <li><span class="font-semibold">Step 4:</span> Create a MikroTik read-only user.</li>
+                        <li><span class="font-semibold">Step 4:</span> Create and verify a dedicated MikroTik read-only SSH user; never use an administrator account.</li>
                         <li><span class="font-semibold">Step 5:</span> Add a MikroTik gateway in app.</li>
                         <li><span class="font-semibold">Step 6:</span> Run Test Connection.</li>
                         <li><span class="font-semibold">Step 7:</span> Run Scan for APs.</li>
-                        <li><span class="font-semibold">Step 8:</span> Review scan results.</li>
+                        <li><span class="font-semibold">Step 8:</span> Validate router identity, counts, and AP candidates against the physical site before confirming APs.</li>
                         <li><span class="font-semibold">Step 9:</span> Return to mock mode if testing is done.</li>
                     </ol>
                 </div>
@@ -118,6 +141,7 @@
                 <pre class="mt-4 overflow-x-auto rounded-xl bg-slate-950 px-4 py-3 text-sm text-cyan-100">/c/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe artisan macho:scanner-check</pre>
                 <p class="mt-3 text-sm text-gray-500">
                     The command checks scanner mode, Python, Paramiko, script presence, and the read-only command guard without exposing credentials.
+                    In real mode it also prints the safe field-trial sequence; it never contacts a gateway or changes MikroTik configuration.
                 </p>
             </div>
 
