@@ -87,6 +87,49 @@ class OnboardingTest extends TestCase
         $this->assertSame('Scan for APs', $service->nextRecommendedAction($account)['label']);
     }
 
+    public function test_owner_and_admin_can_open_guided_setup_but_viewer_cannot(): void
+    {
+        [$owner, $account] = $this->createUserAndAccount();
+        $admin = User::factory()->create(['account_id' => $account->id, 'role' => 'admin', 'email_verified_at' => now()]);
+        $viewer = User::factory()->create(['account_id' => $account->id, 'role' => 'viewer', 'email_verified_at' => now()]);
+
+        $this->actingAs($owner)->get(route('setup.index'))->assertOk()->assertSee('Build your first monitored network');
+        $this->actingAs($admin)->get(route('setup.index'))->assertOk()->assertSee('Step 7');
+        $this->actingAs($viewer)->get(route('setup.index'))->assertForbidden();
+    }
+
+    public function test_setup_progress_is_account_scoped_and_dashboard_guides_incomplete_accounts(): void
+    {
+        [$owner, $account] = $this->createUserAndAccount();
+        [, $otherAccount] = $this->createUserAndAccount('OtherCo');
+        [$site, $mikrotik, $scan, $accessPoint, $chain] = $this->createCompletedSetup($otherAccount);
+        $this->createFaultDetection($otherAccount, $site, $mikrotik, $scan, $accessPoint, $chain);
+
+        $progress = app(OnboardingService::class)->accountSetupProgress($account);
+
+        $this->assertSame(0, $progress['completed']);
+        $this->assertFalse($progress['is_complete']);
+        $this->assertFalse($progress['status']['has_site']);
+
+        $this->actingAs($owner)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Open guided setup');
+    }
+
+    public function test_completed_account_sees_completed_setup_actions(): void
+    {
+        [$owner, $account] = $this->createUserAndAccount();
+        [$site, $mikrotik, $scan, $accessPoint, $chain] = $this->createCompletedSetup($account);
+        $this->createFaultDetection($account, $site, $mikrotik, $scan, $accessPoint, $chain);
+
+        $this->actingAs($owner)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Network is set up')
+            ->assertSee('Scanner readiness');
+    }
+
     private function createUserAndAccount(string $companyName = 'TestCo'): array
     {
         $account = Account::create([
@@ -96,6 +139,7 @@ class OnboardingTest extends TestCase
 
         $user = User::factory()->create([
             'account_id' => $account->id,
+            'role' => 'owner',
             'email_verified_at' => now(),
         ]);
 

@@ -39,6 +39,10 @@ On this Laragon machine, run Artisan commands with:
 /c/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe
 ```
 
+## First-Time Setup
+
+Owners and admins can open `/setup` to follow the safe first-network flow: create a site, add one read-only MikroTik gateway, test its connection, run a scan, field-verify and confirm APs, enter their physical chain order, then run Fault Check. Mock mode supports the same workflow without contacting hardware; real mode remains read-only and should begin with one verified gateway.
+
 ## Install Paramiko
 
 Install Paramiko for the same Python executable configured in `PYTHON_BINARY`:

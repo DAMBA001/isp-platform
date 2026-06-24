@@ -16,6 +16,14 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            <div class="macho-panel-muted mb-5 text-sm text-slate-600">
+                Reports become more useful after scans, AP confirmations, and fault checks. New to MACHO APP?
+                @if (app(\App\Services\RolePermissionService::class)->canManageOperationalData(auth()->user()))
+                    <a href="{{ route('setup.index') }}" class="macho-inline-link">Follow guided setup</a> to create your first operational data.
+                @else
+                    Ask an owner or admin to complete the first setup milestones.
+                @endif
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 @foreach ([
                     ['title' => 'AP Inventory Report', 'text' => 'Confirmed APs, locations, status, and source MikroTik.', 'url' => route('reports.access-points'), 'csv' => route('reports.access-points.csv')],

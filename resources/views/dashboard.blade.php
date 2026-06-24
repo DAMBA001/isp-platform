@@ -37,6 +37,7 @@
                             <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300">MACHO APP keeps discovery, gateway health, AP chains, and faults in one operational view—without writing to your network.</p>
                             <div class="mt-6 flex flex-wrap gap-3">
                                 @if ($canManageOperationalData || $canRunOperationalActions)<a href="{{ $setupProgress['next_action']['url'] ?? route('sites.index') }}" class="macho-primary-action">{{ $setupProgress['next_action']['action'] ?? 'Open sites' }}</a>@endif
+                                @if (($setupProgress['is_complete'] ?? false) === false && $canManageOperationalData)<a href="{{ route('setup.index') }}" class="macho-dark-action">Open guided setup</a>@endif
                                 <a href="{{ route('alerts.index') }}" class="macho-dark-action">{{ $unreadAlertCount }} unread alerts</a>
                             </div>
                         </div>
@@ -79,7 +80,7 @@
                 </div>
             </section>
 
-            @if ($setupProgress)
+            @if ($setupProgress && ! $setupProgress['is_complete'])
                 <x-ui.card title="Getting Started" subtitle="Finish these milestones to move from account setup to full network visibility.">
                     <div class="grid gap-3 md:grid-cols-2">
                         @foreach ($setupProgress['steps'] as $step)
@@ -89,6 +90,10 @@
                             </a>
                         @endforeach
                     </div>
+                </x-ui.card>
+            @elseif ($setupProgress)
+                <x-ui.card title="Network is set up" subtitle="Keep operational visibility current with the next safe actions.">
+                    <div class="flex flex-wrap gap-3"><a href="{{ route('scans.index') }}" class="macho-primary-action">Run / review scans</a><a href="{{ route('faults.index') }}" class="macho-secondary-action">Check faults</a><a href="{{ route('reports.index') }}" class="macho-secondary-action">View reports</a>@if ($canManageOperationalData)<a href="{{ route('scanner-readiness.index') }}" class="macho-secondary-action">Scanner readiness</a>@endif</div>
                 </x-ui.card>
             @endif
 

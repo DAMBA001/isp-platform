@@ -41,8 +41,8 @@
                             <x-ui.empty-state
                                 title="No sites yet"
                                 message="Create your first site, then add a MikroTik gateway and run Scan for APs to detect access points and connected devices."
-                                action="Create First Site"
-                                :href="route('sites.create')" />
+                                action="Open Guided Setup"
+                                :href="route('setup.index')" />
                         @else
                             <x-ui.empty-state
                                 title="No sites yet"

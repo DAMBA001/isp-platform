@@ -19,7 +19,7 @@ class OnboardingService
         $firstScan = ScanResult::where('account_id', $account->id)->latest()->first();
         $firstChain = Chain::where('account_id', $account->id)->oldest()->first();
 
-        return $this->buildProgress([
+        $progress = $this->buildProgress([
             [
                 'key' => 'site_created',
                 'label' => 'Create your first site',
@@ -70,6 +70,18 @@ class OnboardingService
                 'action' => 'Run fault check',
             ],
         ]);
+
+        $progress['status'] = [
+            'has_site' => (bool) $firstSite,
+            'has_mikrotik' => (bool) $firstMikrotik,
+            'has_successful_connection' => $this->hasTestedMikrotik($account->id),
+            'has_scan_result' => ScanResult::where('account_id', $account->id)->where('scan_status', 'success')->exists(),
+            'has_confirmed_ap' => AccessPoint::where('account_id', $account->id)->where('confirmed', true)->exists(),
+            'has_chain' => (bool) $firstChain,
+            'has_fault_check' => FaultDetection::where('account_id', $account->id)->exists(),
+        ];
+
+        return $progress;
     }
 
     public function siteSetupProgress(Site $site): array
@@ -155,6 +167,7 @@ class OnboardingService
             'total' => $total,
             'percentage' => $total > 0 ? (int) round(($completed / $total) * 100) : 0,
             'next_action' => $nextAction,
+            'is_complete' => $completed === $total,
         ];
     }
 

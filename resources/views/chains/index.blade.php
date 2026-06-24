@@ -50,8 +50,8 @@
                             <x-ui.empty-state
                                 title="No chains yet"
                                 message="Confirm APs from a scan result, then create a chain in upstream/downstream order for Fault Check."
-                                action="Create First Chain"
-                                :href="route('chains.create')" />
+                                action="Open Guided Setup"
+                                :href="route('setup.index')" />
                         @else
                             <x-ui.empty-state
                                 title="No chains yet"

@@ -67,11 +67,15 @@
                     </div>
 
                     @if ($accessPoints->count() === 0)
+                        @if ($canManageOperationalData)
                         <x-ui.empty-state
                             title="No confirmed APs yet"
-                            message="Run Scan for APs from a site, then open the scan result and confirm likely APs into inventory."
-                            action="Open Sites to Scan"
-                            :href="route('sites.index')" />
+                            message="Run Scan for APs, review confidence and field details, then confirm physical APs into inventory."
+                            action="Open Guided Setup"
+                            :href="route('setup.index')" />
+                        @else
+                            <x-ui.empty-state title="No confirmed APs yet" message="An owner or admin can run a scan and confirm field-verified APs into inventory." />
+                        @endif
                     @else
                         <div class="macho-table overflow-x-auto">
                             <table class="min-w-full text-sm">

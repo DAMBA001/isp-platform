@@ -16,6 +16,7 @@ use App\Http\Controllers\ScanController;
 use App\Http\Controllers\ScannerReadinessController;
 use App\Http\Controllers\ScanResultController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +36,9 @@ Route::get('/health', function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
+
+    Route::get('/setup', [SetupController::class, 'index'])
+        ->name('setup.index');
 
     Route::get('/scans', [ScanController::class, 'index'])
         ->name('scans.index');
