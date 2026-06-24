@@ -22,7 +22,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
-});
+})->name('home');
+
+Route::view('/features', 'public.features')->name('features');
+Route::view('/pricing', 'public.pricing')->name('pricing');
+Route::view('/about', 'public.about')->name('about');
 
 Route::get('/health', function () {
     return response()->json([

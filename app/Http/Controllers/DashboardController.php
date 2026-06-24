@@ -41,7 +41,7 @@ class DashboardController extends Controller
         $latestMonitoringScan = null;
         $chainsWithActiveFaultsCount = 0;
         $healthyChainsCount = 0;
-        $dashboardInsights = ['scan_trend' => array_fill(0, 7, 0), 'fault_trend' => array_fill(0, 7, 0), 'labels' => [], 'ap_statuses' => [], 'alert_severity' => [], 'monitoring_coverage' => 0, 'ap_confirmation_rate' => 0, 'health_score' => 0];
+        $dashboardInsights = ['scan_trend' => array_fill(0, 7, 0), 'fault_trend' => array_fill(0, 7, 0), 'labels' => [], 'ap_statuses' => [], 'alert_severity' => ['critical' => 0, 'warning' => 0], 'monitoring_coverage' => 0, 'ap_confirmation_rate' => 0, 'health_score' => 0];
 
         if ($account) {
             $planSummary = $planLimits->limitSummary($account);

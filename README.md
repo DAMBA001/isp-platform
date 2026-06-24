@@ -2,6 +2,14 @@
 
 MACHO APP helps ISP operators manage MikroTik gateways, scan for access points, confirm AP inventory, build AP chains, detect likely fault paths, monitor sites, review alerts, export reports, and manage team access by role.
 
+## Public product site and local demo
+
+The public landing page is available at `/`, with lightweight product pages at `/features`, `/pricing`, and `/about`. These routes expose product information only; operational routes remain authenticated.
+
+For local/demo usage, seed the demo account and sign in with `demo@macho.test` / `password`. These credentials are for local/demo environments only and must not be used in production.
+
+New owner/admin accounts can follow `/setup`: create a site, add a dedicated read-only MikroTik gateway, test connection, scan, field-verify APs, enter physical chain order, and run Fault Check.
+
 ## Current Features
 
 - Breeze authentication with account/team scoping.
