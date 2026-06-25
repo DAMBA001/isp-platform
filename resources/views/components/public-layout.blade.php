@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="MACHO APP: MikroTik and AP chain monitoring for small ISPs.">
+    @include('partials.pwa-head')
     <title>{{ $title ?? 'MACHO APP' }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

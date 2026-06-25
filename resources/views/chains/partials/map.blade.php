@@ -32,9 +32,9 @@
         </div>
     @endif
 
-    <div class="macho-grid-depth overflow-x-auto rounded-2xl border border-slate-200 bg-slate-950 p-4 shadow-inner shadow-slate-900/30">
-        <div class="flex min-w-max items-stretch gap-4 pb-1">
-            <div class="w-60 rounded-2xl border border-violet-300/30 bg-gradient-to-br from-cyan-400/20 via-slate-950 to-violet-900/30 p-5 text-white shadow-xl shadow-violet-950/30">
+    <div class="macho-chain-map-scroll macho-grid-depth overflow-x-auto rounded-2xl border border-slate-200 bg-slate-950 p-4 shadow-inner shadow-slate-900/30" aria-label="Physical AP chain map from gateway to downstream APs">
+        <div class="macho-chain-map-flow flex min-w-max items-stretch gap-4 pb-1">
+            <div class="macho-chain-map-node w-60 rounded-2xl border border-violet-300/30 bg-gradient-to-br from-cyan-400/20 via-slate-950 to-violet-900/30 p-5 text-white shadow-xl shadow-violet-950/30">
                 <p class="text-[11px] font-black uppercase tracking-[.18em] text-cyan-200">Gateway</p>
                 <p class="mt-2 font-black">{{ $chain->mikrotikDevice?->name ?? 'MikroTik Gateway' }}</p>
                 <p class="mt-1 text-xs text-gray-300">{{ $chain->mikrotikDevice?->host ?? 'No host' }}</p>
@@ -67,9 +67,9 @@
                     }
                 @endphp
 
-                <div class="flex items-center text-2xl font-black text-cyan-300" aria-hidden="true"><span class="sr-only">-&gt;</span><svg class="h-8 w-10" viewBox="0 0 40 20"><path class="macho-network-link" d="M2 10h30m-7-6 7 6-7 6" fill="none" stroke="currentColor" stroke-width="2" /></svg></div>
+                <div class="macho-chain-map-arrow flex items-center text-2xl font-black text-cyan-300" aria-hidden="true"><span class="sr-only">-&gt;</span><svg class="h-8 w-10" viewBox="0 0 40 20"><path class="macho-network-link" d="M2 10h30m-7-6 7 6-7 6" fill="none" stroke="currentColor" stroke-width="2" /></svg></div>
 
-                <div class="w-64 rounded-2xl border-2 {{ $nodeClasses }} p-5 shadow-lg shadow-slate-950/20">
+                <div class="macho-chain-map-node w-64 rounded-2xl border-2 {{ $nodeClasses }} p-5 shadow-lg shadow-slate-950/20">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <p class="text-[11px] font-black uppercase tracking-[.14em] text-gray-500">AP node {{ $node->position }}</p>

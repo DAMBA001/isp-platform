@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MACHO APP icon">
+  <rect width="512" height="512" rx="112" fill="#07111f"/>
+  <circle cx="168" cy="158" r="82" fill="#22d3ee" opacity=".18"/>
+  <circle cx="350" cy="354" r="110" fill="#8b5cf6" opacity=".22"/>
+  <path d="M128 298h78l42-84 58 136 42-82h36" fill="none" stroke="#67e8f9" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M128 186h256" stroke="#a78bfa" stroke-width="26" stroke-linecap="round" opacity=".85"/>
+  <circle cx="128" cy="186" r="28" fill="#22d3ee"/>
+  <circle cx="384" cy="186" r="28" fill="#8b5cf6"/>
+  <circle cx="206" cy="298" r="24" fill="#f8fafc"/>
+  <circle cx="348" cy="268" r="24" fill="#f8fafc"/>
+</svg>

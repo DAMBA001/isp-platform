@@ -49,7 +49,12 @@ class AlertTest extends TestCase
             ->get(route('alerts.index'))
             ->assertOk()
             ->assertSee('Own Alert')
-            ->assertDontSee('Other Alert');
+            ->assertDontSee('Other Alert')
+            ->assertSee('In-app alerts are active')
+            ->assertSee('External Email, WhatsApp, SMS, and push notifications are planned but not connected yet')
+            ->assertSee('Unread critical alerts')
+            ->assertSee('Fault detected / likely chain break')
+            ->assertSee('Notification settings');
     }
 
     public function test_alert_unread_count_works(): void

@@ -1,4 +1,21 @@
 <x-app-layout>
+    @php
+        $planPositioning = [
+            'starter' => [
+                'audience' => 'For a first monitored site or early field trial.',
+                'upgrade' => 'Move to Growth ISP when you need continuous monitoring, alerts, or more capacity.',
+            ],
+            'growth' => [
+                'audience' => 'For a growing ISP with multiple sites and active field operations.',
+                'upgrade' => 'Move to Pro ISP when reporting and larger multi-site capacity become necessary.',
+            ],
+            'pro_isp' => [
+                'audience' => 'For mature multi-site operators that need reports and broad operational visibility.',
+                'upgrade' => 'Contact sales for custom operational limits when this plan is no longer enough.',
+            ],
+        ];
+    @endphp
+
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <div>
@@ -7,7 +24,7 @@
                     Billing
                 </h2>
                 <p class="mt-2 text-sm">
-                    Plan limits and account usage for MACHO APP.
+                    Business-ready plan limits and account usage. Payment integration is coming later; no live payment is connected here.
                 </p>
             </div>
 
@@ -31,6 +48,14 @@
                             <p class="mt-2 text-sm text-slate-300">
                                 {{ $account?->company_name ?? 'Your account' }}
                             </p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <span class="macho-badge border-cyan-300/30 bg-cyan-400/10 text-cyan-100">
+                                    Subscription: {{ ucfirst($summary['subscription_status'] ?? 'none') }}
+                                </span>
+                                <span class="macho-badge border-violet-300/30 bg-violet-400/10 text-violet-100">
+                                    Payments not connected yet
+                                </span>
+                            </div>
                         </div>
 
                         <button type="button"
@@ -40,28 +65,35 @@
                     </div>
 
                     <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-                            <p class="text-sm text-slate-400">Sites</p>
-                            <p class="mt-2 text-3xl font-black text-white">
-                                {{ $summary['sites']['used'] ?? 0 }} / {{ $summary['sites']['max'] ?? 'Unlimited' }}
-                            </p>
+                        @foreach (['sites' => 'Sites', 'mikrotiks' => 'MikroTik gateways', 'aps' => 'Confirmed APs'] as $key => $label)
+                            <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+                                <div class="flex items-center justify-between gap-3">
+                                    <p class="text-sm text-slate-400">{{ $label }}</p>
+                                    <span class="text-xs font-bold text-cyan-200">{{ $summary[$key]['remaining'] ?? '∞' }} left</span>
+                                </div>
+                                <p class="mt-2 text-3xl font-black text-white">
+                                    {{ $summary[$key]['used'] ?? 0 }} / {{ $summary[$key]['max'] ?? 'Unlimited' }}
+                                </p>
+                                <x-ui.progress-bar class="mt-3" :value="$summary[$key]['percentage'] ?? 0" />
+                                @if ($summary[$key]['warning'] ?? null)
+                                    <p class="mt-3 text-xs font-bold text-amber-200">{{ $summary[$key]['warning'] }}</p>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-6 grid gap-4 lg:grid-cols-[.8fr_1.2fr]">
+                        <div class="flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 p-4">
+                            <x-ui.progress-ring :value="$summary['sites']['percentage'] ?? 0" class="bg-white/10" />
+                            <div>
+                                <p class="font-black text-white">Site capacity signal</p>
+                                <p class="mt-1 text-sm text-slate-300">Usage is tracked live against the active account plan limit.</p>
+                            </div>
                         </div>
-
-                        <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-                            <p class="text-sm text-slate-400">MikroTiks</p>
-                            <p class="mt-2 text-3xl font-black text-white">
-                                {{ $summary['mikrotiks']['used'] ?? 0 }} / {{ $summary['mikrotiks']['max'] ?? 'Unlimited' }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-xl border border-white/10 bg-white/5 p-4">
-                            <p class="text-sm text-slate-400">Confirmed APs</p>
-                            <p class="mt-2 text-3xl font-black text-white">
-                                {{ $summary['aps']['used'] ?? 0 }} / {{ $summary['aps']['max'] ?? 'Unlimited' }}
-                            </p>
+                        <div class="rounded-xl border border-cyan-300/20 bg-cyan-400/10 p-4">
+                            <p class="text-sm font-black text-cyan-100">Recommended next step</p>
+                            <p class="mt-1 text-sm leading-6 text-slate-200">{{ $summary['upgrade_recommendation'] ?? 'Review plan capacity before adding more sites, gateways, or APs.' }}</p>
                         </div>
                     </div>
-                    <div class="mt-6 flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 p-4"><x-ui.progress-ring :value="is_numeric($summary['sites']['max'] ?? null) && ($summary['sites']['max'] ?? 0) > 0 ? (($summary['sites']['used'] ?? 0) / $summary['sites']['max']) * 100 : 0" class="bg-white/10" /><div><p class="font-black text-white">Site capacity signal</p><p class="mt-1 text-sm text-slate-300">Usage is tracked live against the active plan limit.</p></div></div>
                 </div>
             </div>
 
@@ -72,6 +104,7 @@
                             <div>
                                 <h3 class="text-lg font-bold text-gray-900">{{ $plan->name }}</h3>
                                 <p class="mt-1 text-sm text-gray-500">{{ $plan->formattedPrice() }}</p>
+                                <p class="mt-2 text-sm leading-6 text-gray-600">{{ $planPositioning[$plan->slug]['audience'] ?? 'For account capacity planning.' }}</p>
                             </div>
 
                             @if (($summary['plan']?->id ?? null) === $plan->id)
@@ -87,7 +120,7 @@
                                 <dd class="font-semibold text-gray-900">{{ $plan->max_sites }}</dd>
                             </div>
                             <div class="flex justify-between gap-3">
-                                <dt class="text-gray-500">MikroTiks</dt>
+                                <dt class="text-gray-500">MikroTik gateways</dt>
                                 <dd class="font-semibold text-gray-900">{{ $plan->max_mikrotiks }}</dd>
                             </div>
                             <div class="flex justify-between gap-3">
@@ -100,12 +133,33 @@
                             <div class="mt-5"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Site capacity used</p><x-ui.progress-bar class="mt-2" :value="(($summary['sites']['used'] ?? 0) / $plan->max_sites) * 100" /></div>
                         @endif
 
+                        <ul class="mt-5 space-y-2 text-sm text-slate-600">
+                            <li>• Continuous monitoring: {{ $plan->supports_continuous_monitoring ? 'Included' : 'Not included' }}</li>
+                            <li>• Alerts: {{ $plan->supports_alerts ? 'Included' : 'Not included' }}</li>
+                            <li>• Reports: {{ $plan->supports_reports ? 'Included' : 'Not included' }}</li>
+                            <li>• Team access remains role-aware inside the account.</li>
+                        </ul>
+
+                        <p class="mt-4 text-xs leading-5 text-slate-500">{{ $planPositioning[$plan->slug]['upgrade'] ?? 'Use this plan as a safe capacity checkpoint.' }}</p>
+
                         <button type="button"
                                 class="macho-secondary-action mt-6 w-full cursor-not-allowed opacity-70">
-                            Upgrade coming soon
+                            {{ $plan->slug === 'pro_isp' ? 'Contact sales' : 'Upgrade coming soon' }}
                         </button>
                     </div>
                 @endforeach
+            </div>
+
+            <div class="macho-card-dark">
+                <div class="p-6">
+                    <p class="macho-section-title text-cyan-300">Free scan and trial policy</p>
+                    <h3 class="mt-2 text-2xl font-black text-white">One safe free scan per MikroTik fingerprint</h3>
+                    <div class="mt-4 grid gap-3 md:grid-cols-3">
+                        <p class="rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">The free scan is tied to the MikroTik gateway fingerprint, not only the email address or account name.</p>
+                        <p class="rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">Changing email/account should not bypass fingerprint protection once that gateway has used its free scan.</p>
+                        <p class="rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">Subscription plans unlock continued scanning and monitoring depending on the active plan. Demo mode is local/demo only.</p>
+                    </div>
+                </div>
             </div>
 
             <div class="macho-card">
@@ -130,7 +184,7 @@
                                 @endforeach
                             </tr>
                             <tr class="border-b">
-                                <td class="py-3 pr-6 text-gray-500">MikroTik limit</td>
+                                <td class="py-3 pr-6 text-gray-500">MikroTik gateway limit</td>
                                 @foreach ($plans as $plan)
                                     <td class="py-3 pr-6 font-semibold">{{ $plan->max_mikrotiks }}</td>
                                 @endforeach
@@ -157,6 +211,12 @@
                                 <td class="py-3 pr-6 text-gray-500">Reports</td>
                                 @foreach ($plans as $plan)
                                     <td class="py-3 pr-6 font-semibold">{{ $plan->supports_reports ? 'Yes' : 'No' }}</td>
+                                @endforeach
+                            </tr>
+                            <tr>
+                                <td class="py-3 pr-6 text-gray-500">Payment status</td>
+                                @foreach ($plans as $plan)
+                                    <td class="py-3 pr-6 font-semibold">Coming later</td>
                                 @endforeach
                             </tr>
                             </tbody>

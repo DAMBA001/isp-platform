@@ -125,7 +125,7 @@
                                 @endif
                             </div>
                             <p class="text-sm text-gray-500">
-                                Test Connection checks whether a MikroTik is reachable. Scan for APs detects access points and connected devices.
+                                Test Connection checks whether a MikroTik is reachable. Scan for APs detects access points and connected devices. Continuous monitoring scans eligible MikroTiks automatically by plan and raises in-app alerts; external notifications are planned but not connected yet.
                             </p>
                         </div>
 
@@ -245,7 +245,7 @@
                                                 </div>
 
                                                 <p class="text-xs text-gray-500">
-                                                    Next: {{ $device->next_scheduled_scan_at ? $device->next_scheduled_scan_at->diffForHumans() : 'Not scheduled' }}
+                                                    Next: {{ $device->next_scheduled_scan_at ? $device->next_scheduled_scan_at->diffForHumans() : 'Not scheduled' }} · Alerts appear in-app first.
                                                 </p>
 
                                                 @if (! $canManageOperationalData)

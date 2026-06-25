@@ -20,6 +20,26 @@ New owner/admin accounts can follow `/setup`: create a site, add a dedicated rea
 - AP Chain Builder and fault detection.
 - Scan history, activity timeline, alerts, billing/plan limits, onboarding, continuous monitoring, reports/CSV exports, visual network maps, team members, and role-based access.
 
+## Business and subscription readiness
+
+MACHO APP uses three product tiers consistently across seed data, billing, and public pricing:
+
+- Starter: first monitored site, 1 site, 1 MikroTik gateway, 20 confirmed APs, manual/read-only scan workflow.
+- Growth ISP: expanding operators, 3 sites, 3 MikroTik gateways, 50 confirmed APs, continuous monitoring and alerts.
+- Pro ISP: multi-site operators, 10 sites, 5 MikroTik gateways, 200 confirmed APs, monitoring, alerts, and reports.
+
+Payment integration is not connected yet. Billing surfaces plan usage, subscription status, capacity warnings, and upgrade/contact-sales placeholders only.
+
+The free scan is one per MikroTik fingerprint, not just one per email/account. Changing account details should not bypass fingerprint protection. Demo credentials remain local/demo only.
+
+## Notification readiness
+
+In-app alerts are active today through `/alerts`. Email, WhatsApp, SMS, and push/mobile notifications are placeholders only and are not connected to external providers yet. See [docs/NOTIFICATION_READINESS.md](docs/NOTIFICATION_READINESS.md) for the future escalation plan and safety notes.
+
+## Mobile and PWA readiness
+
+MACHO APP is a mobile-friendly web app with lightweight PWA metadata, a web app manifest, and a safe SVG app icon. No service worker or push notification provider is connected yet, and authenticated pages are not intentionally cached for offline use. See [docs/MOBILE_PWA_READINESS.md](docs/MOBILE_PWA_READINESS.md).
+
 ## Local Setup With Laragon / Git Bash
 
 From the project directory:

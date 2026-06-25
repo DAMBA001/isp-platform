@@ -12,6 +12,7 @@ use App\Models\Site;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PlanLimitsTest extends TestCase
@@ -93,10 +94,13 @@ class PlanLimitsTest extends TestCase
             ->get(route('billing.index'))
             ->assertOk()
             ->assertSee('Current plan')
+            ->assertSee('Subscription: Active')
+            ->assertSee('Payments not connected yet')
             ->assertSee('Starter')
-            ->assertSee('Growth')
+            ->assertSee('Growth ISP')
             ->assertSee('Pro ISP')
-            ->assertSee('Upgrade coming soon');
+            ->assertSee('Upgrade coming soon')
+            ->assertSee('One safe free scan per MikroTik fingerprint');
     }
 
     public function test_billing_usage_is_account_scoped(): void
@@ -130,6 +134,32 @@ class PlanLimitsTest extends TestCase
             ->assertOk()
             ->assertSee('1 / 3')
             ->assertDontSee('2 / 3');
+    }
+
+    public function test_billing_shows_near_limit_upgrade_reason_for_current_account(): void
+    {
+        [$user, $account] = $this->createSubscribedUser([
+            'name' => 'Starter',
+            'slug' => 'starter',
+            'max_sites' => 1,
+            'max_mikrotiks' => 1,
+            'max_aps' => 20,
+        ]);
+        $this->createPublicPlans();
+        $this->createSite($account);
+
+        $this->actingAs($user)
+            ->get(route('billing.index'))
+            ->assertOk()
+            ->assertSee('You have reached the sites limit for this plan.')
+            ->assertSee('Growth ISP is the next step');
+    }
+
+    public function test_billing_does_not_require_fake_payment_route(): void
+    {
+        $this->assertFalse(Route::has('billing.checkout'));
+        $this->assertFalse(Route::has('billing.payment'));
+        $this->assertFalse(Route::has('payments.checkout'));
     }
 
     private function createSubscribedUser(array $planOverrides = [], string $companyName = 'TestCo'): array
@@ -173,8 +203,8 @@ class PlanLimitsTest extends TestCase
     {
         foreach ([
             ['name' => 'Starter', 'slug' => 'starter', 'monthly_price' => 50000, 'max_sites' => 1, 'max_mikrotiks' => 1, 'max_aps' => 20],
-            ['name' => 'Growth', 'slug' => 'growth', 'monthly_price' => 120000, 'max_sites' => 3, 'max_mikrotiks' => 3, 'max_aps' => 50],
-            ['name' => 'Pro ISP', 'slug' => 'pro_isp', 'monthly_price' => 300000, 'max_sites' => 10, 'max_mikrotiks' => 5, 'max_aps' => 200],
+            ['name' => 'Growth ISP', 'slug' => 'growth', 'monthly_price' => 120000, 'max_sites' => 3, 'max_mikrotiks' => 3, 'max_aps' => 50, 'supports_continuous_monitoring' => true, 'supports_alerts' => true],
+            ['name' => 'Pro ISP', 'slug' => 'pro_isp', 'monthly_price' => 300000, 'max_sites' => 10, 'max_mikrotiks' => 5, 'max_aps' => 200, 'supports_continuous_monitoring' => true, 'supports_alerts' => true, 'supports_reports' => true],
         ] as $planData) {
             Plan::updateOrCreate(
                 ['slug' => $planData['slug']],

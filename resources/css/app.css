@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 @layer base {
-    html { @apply bg-[#07111f]; }
+    html { @apply bg-[#07111f]; overflow-x: hidden; }
     body { @apply bg-[#07111f] font-sans text-slate-900 antialiased; }
     ::selection { @apply bg-violet-300 text-slate-950; }
     :focus-visible { @apply outline-none ring-2 ring-violet-300 ring-offset-2; }
@@ -55,7 +55,7 @@
     .macho-alert-danger { @apply border-red-200 bg-red-50 text-red-900; }
     .macho-alert-warning { @apply border-amber-200 bg-amber-50 text-amber-950; }
 
-    .macho-table { @apply overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm; }
+    .macho-table { @apply max-w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm; -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; }
     .macho-table > table { @apply min-w-[44rem] divide-y divide-slate-100; }
     .macho-table thead { @apply bg-slate-950 text-white; }
     .macho-table th { @apply px-4 py-3 text-left text-[11px] font-black uppercase tracking-[0.14em] text-slate-300; }
@@ -77,4 +77,91 @@
     .macho-app-shell main table:not(.macho-table table) thead tr { @apply border-slate-200; }
     .macho-app-shell main table:not(.macho-table table) th { @apply text-xs font-black uppercase tracking-wide text-slate-500; }
     .macho-app-shell main table:not(.macho-table table) td { @apply text-slate-700; }
+
+    @media (hover: none) {
+        .macho-tilt:hover,
+        .macho-kpi:hover,
+        .macho-primary-action:hover,
+        .macho-secondary-action:hover,
+        .macho-dark-action:hover,
+        .macho-danger-action:hover {
+            transform: none;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .macho-app-shell main,
+        .macho-app-shell header,
+        .macho-app-shell footer {
+            max-width: 100vw;
+        }
+
+        .macho-page-title { @apply text-2xl; }
+        .macho-page-header .macho-primary-action,
+        .macho-page-header .macho-secondary-action,
+        .macho-page-header .macho-dark-action,
+        .macho-page-header .macho-danger-action,
+        .macho-app-shell main .macho-primary-action,
+        .macho-app-shell main .macho-secondary-action,
+        .macho-app-shell main .macho-dark-action,
+        .macho-app-shell main .macho-danger-action {
+            @apply min-h-11 w-full;
+        }
+
+        .macho-app-shell main .macho-inline-link {
+            @apply inline-flex min-h-10 items-center rounded-lg px-1;
+        }
+
+        .macho-kpi,
+        .macho-panel,
+        .macho-card > .p-6,
+        .macho-card-dark > .p-6 {
+            @apply p-4;
+        }
+
+        .macho-table {
+            @apply -mx-1 rounded-xl;
+        }
+
+        .macho-table > table {
+            min-width: 38rem;
+        }
+
+        .macho-table th {
+            @apply px-3 py-2 text-[10px];
+        }
+
+        .macho-table td {
+            @apply px-3 py-3 text-xs;
+        }
+
+        .macho-table .macho-id {
+            white-space: normal;
+            word-break: break-all;
+        }
+
+        .macho-table .macho-table-actions {
+            @apply justify-stretch whitespace-normal;
+        }
+
+        .macho-table .macho-table-actions > * {
+            @apply min-w-0 flex-1;
+        }
+
+        .macho-chain-map-scroll {
+            @apply overflow-x-visible;
+        }
+
+        .macho-chain-map-flow {
+            @apply min-w-0 flex-col items-stretch gap-3;
+        }
+
+        .macho-chain-map-node {
+            @apply w-full;
+        }
+
+        .macho-chain-map-arrow {
+            @apply rotate-90 justify-center py-1;
+        }
+    }
 }

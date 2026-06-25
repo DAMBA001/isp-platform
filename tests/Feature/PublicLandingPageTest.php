@@ -25,7 +25,15 @@ class PublicLandingPageTest extends TestCase
     public function test_public_product_pages_are_available_without_operational_data(): void
     {
         $this->get(route('features'))->assertOk()->assertSee('Read-only discovery');
-        $this->get(route('pricing'))->assertOk()->assertSee('Growth ISP');
+        $this->get(route('pricing'))
+            ->assertOk()
+            ->assertSee('Starter')
+            ->assertSee('Growth ISP')
+            ->assertSee('Pro ISP')
+            ->assertSee('1 site')
+            ->assertSee('3 MikroTik gateways')
+            ->assertSee('Payment integration is coming later')
+            ->assertSee('Contact sales');
         $this->get(route('about'))->assertOk()->assertSee('customer MikroTik configuration stays untouched');
     }
 

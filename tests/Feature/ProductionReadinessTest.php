@@ -126,4 +126,53 @@ class ProductionReadinessTest extends TestCase
         $this->assertStringContainsString('/scanner-readiness', $demoScript);
         $this->assertStringContainsString('Read-only', file_get_contents(base_path('docs/PRODUCT_ONE_PAGER.md')));
     }
+
+    public function test_business_documents_exist_and_stay_honest_about_payments_and_read_only_access(): void
+    {
+        foreach ([
+            'docs/BUSINESS_MODEL.md',
+            'docs/SALES_FAQ.md',
+        ] as $path) {
+            $this->assertFileExists(base_path($path));
+        }
+
+        $businessModel = file_get_contents(base_path('docs/BUSINESS_MODEL.md'));
+        $salesFaq = file_get_contents(base_path('docs/SALES_FAQ.md'));
+
+        $this->assertStringContainsString('Starter', $businessModel);
+        $this->assertStringContainsString('Growth ISP', $businessModel);
+        $this->assertStringContainsString('Pro ISP', $businessModel);
+        $this->assertStringContainsString('Payment integration is coming later', $businessModel);
+        $this->assertStringContainsString('one free scan per fingerprint', strtolower($businessModel));
+        $this->assertStringContainsString('read-only scanner workflow', $salesFaq);
+        $this->assertStringContainsString('does not modify billing systems', $salesFaq);
+        $this->assertStringContainsString('Avoid public SSH exposure where possible', $salesFaq);
+    }
+
+    public function test_notification_readiness_document_exists_and_does_not_require_provider_secrets(): void
+    {
+        $path = base_path('docs/NOTIFICATION_READINESS.md');
+
+        $this->assertFileExists($path);
+
+        $contents = file_get_contents($path);
+
+        $this->assertStringContainsString('in-app alerts', $contents);
+        $this->assertStringContainsString('External Email, WhatsApp, SMS, and push/mobile notifications are planned', $contents);
+        $this->assertStringContainsString('not connected in this MVP', $contents);
+        $this->assertStringContainsString('No provider keys, tokens, webhooks, or secrets should be committed', $contents);
+    }
+
+    public function test_mobile_pwa_readiness_document_and_manifest_exist(): void
+    {
+        $this->assertFileExists(base_path('docs/MOBILE_PWA_READINESS.md'));
+        $this->assertFileExists(public_path('manifest.webmanifest'));
+        $this->assertFileExists(public_path('macho-icon.svg'));
+
+        $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true);
+
+        $this->assertSame('MACHO APP', $manifest['name'] ?? null);
+        $this->assertSame('MACHO', $manifest['short_name'] ?? null);
+        $this->assertSame('standalone', $manifest['display'] ?? null);
+    }
 }

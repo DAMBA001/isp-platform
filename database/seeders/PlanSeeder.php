@@ -29,12 +29,12 @@ class PlanSeeder extends Seeder
                 'is_active'                     => true,
             ],
 
-            // ── PLAN 2: GROWTH ─────────────────────────────────────
+            // ── PLAN 2: GROWTH ISP ─────────────────────────────────
             // For a growing ISP with multiple sites.
             // 3 sites, 3 MikroTiks, up to 50 APs.
             // Includes continuous monitoring and email alerts.
             [
-                'name'                          => 'Growth',
+                'name'                          => 'Growth ISP',
                 'slug'                          => 'growth',
                 'monthly_price'                 => 120000,  // 120,000 UGX
                 'currency'                      => 'UGX',
@@ -77,6 +77,6 @@ class PlanSeeder extends Seeder
             );
         }
 
-        $this->command->info('✅ Plans seeded: Starter, Growth, Pro ISP');
+        $this->command->info('✅ Plans seeded: Starter, Growth ISP, Pro ISP');
     }
 }

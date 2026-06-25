@@ -28,6 +28,20 @@ Route::view('/features', 'public.features')->name('features');
 Route::view('/pricing', 'public.pricing')->name('pricing');
 Route::view('/about', 'public.about')->name('about');
 
+Route::get('/manifest.webmanifest', function () {
+    return response(file_get_contents(public_path('manifest.webmanifest')), 200, [
+        'Content-Type' => 'application/manifest+json; charset=utf-8',
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+})->name('pwa.manifest');
+
+Route::get('/macho-icon.svg', function () {
+    return response(file_get_contents(public_path('macho-icon.svg')), 200, [
+        'Content-Type' => 'image/svg+xml; charset=utf-8',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->name('pwa.icon');
+
 Route::get('/health', function () {
     return response()->json([
         'status' => 'ok',
@@ -52,6 +66,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/alerts', [AlertController::class, 'index'])
         ->name('alerts.index');
+
+    Route::view('/notification-settings', 'notification-settings.index')
+        ->name('notification-settings.index');
 
     Route::post('/alerts/{alert}/read', [AlertController::class, 'markRead'])
         ->name('alerts.read');

@@ -45,7 +45,7 @@
                             <p class="text-xs font-bold uppercase tracking-[.16em] text-slate-400">Setup signal</p>
                             <div class="mt-3 flex items-center justify-between gap-4"><x-ui.progress-ring :value="$setupProgress['percentage'] ?? 0" class="bg-white/10" /><p class="max-w-[10rem] text-right text-sm text-cyan-200">Setup Progress: {{ $setupProgress['completed'] ?? 0 }}/{{ $setupProgress['total'] ?? 0 }} complete</p></div>
                             <x-ui.progress-bar class="mt-5" :value="$setupProgress['percentage'] ?? 0" />
-                            <p class="mt-4 text-xs leading-5 text-slate-300">Signed in with {{ ucfirst(auth()->user()->role ?? 'viewer') }} access. Operational actions remain role-aware.</p>
+                            <p class="mt-4 text-xs leading-5 text-slate-300">Signed in with {{ ucfirst(auth()->user()->role ?? 'viewer') }} access. Operational actions remain role-aware; alerts are in-app only while external notifications are planned.</p>
                         </div>
                     </div>
                 </div>
@@ -106,9 +106,19 @@
                     </div>
                     <div class="mt-5 flex flex-wrap gap-3"><a href="{{ route('sites.index') }}" class="macho-secondary-action">Manage gateways</a><a href="{{ route('chains.index') }}" class="macho-secondary-action">View Chains</a><a href="{{ route('faults.index') }}" class="macho-secondary-action">View faults</a><a href="{{ route('reports.index') }}" class="macho-secondary-action">Open Reports</a></div>
                 </x-ui.card>
-                <x-ui.card title="Plan usage" subtitle="Current account capacity.">
+                <x-ui.card title="Plan usage" subtitle="Current account capacity, subscription status, and upgrade signal.">
+                    <div class="mb-5 rounded-xl border border-slate-200 bg-slate-50/80 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-black uppercase tracking-[.16em] text-slate-500">Active plan</p>
+                                <p class="mt-1 text-lg font-black text-slate-950">{{ $planSummary['plan_name'] ?? 'No Plan' }}</p>
+                            </div>
+                            <span class="macho-badge bg-cyan-100 text-cyan-800">Subscription: {{ ucfirst($planSummary['subscription_status'] ?? 'none') }}</span>
+                        </div>
+                        <p class="mt-3 text-xs leading-5 text-slate-500">{{ $planSummary['upgrade_recommendation'] ?? 'Open billing to review plan capacity before adding more network assets.' }}</p>
+                    </div>
                     @foreach (['sites' => 'Sites', 'mikrotiks' => 'MikroTiks', 'aps' => 'Confirmed APs'] as $key => $label)
-                        <div class="{{ $loop->first ? '' : 'mt-5' }}"><div class="flex justify-between gap-4 text-sm"><span class="font-bold text-slate-800">{{ $label }}</span><span class="text-slate-500">{{ $planSummary[$key]['used'] ?? 0 }} / {{ $planSummary[$key]['max'] ?? 'Unlimited' }}</span></div><x-ui.progress-bar class="mt-2" :value="is_numeric($planSummary[$key]['max'] ?? null) && ($planSummary[$key]['max'] ?? 0) > 0 ? (($planSummary[$key]['used'] ?? 0) / $planSummary[$key]['max']) * 100 : 0" /></div>
+                        <div class="{{ $loop->first ? '' : 'mt-5' }}"><div class="flex justify-between gap-4 text-sm"><span class="font-bold text-slate-800">{{ $label }}</span><span class="text-slate-500">{{ $planSummary[$key]['used'] ?? 0 }} / {{ $planSummary[$key]['max'] ?? 'Unlimited' }}</span></div><x-ui.progress-bar class="mt-2" :value="$planSummary[$key]['percentage'] ?? 0" />@if ($planSummary[$key]['warning'] ?? null)<p class="mt-2 text-xs font-bold text-amber-700">{{ $planSummary[$key]['warning'] }}</p>@endif</div>
                     @endforeach
                     @if ($canManageBilling)<a href="{{ route('billing.index') }}" class="macho-primary-action mt-6 w-full">Open billing</a>@endif
                 </x-ui.card>
@@ -120,7 +130,7 @@
                     @else
                         <div class="macho-table"><table><thead><tr><th>Severity</th><th>Alert</th><th>Site</th><th>Raised</th></tr></thead><tbody>@foreach ($recentHighAlerts as $alert)<tr><td><x-ui.severity-badge :severity="$alert->severity" /></td><td class="font-bold">{{ $alert->title }}</td><td>{{ $alert->site?->name ?? 'N/A' }}</td><td>{{ $alert->created_at->diffForHumans() }}</td></tr>@endforeach</tbody></table></div>
                     @endif
-                    <a href="{{ route('alerts.index') }}" class="macho-secondary-action mt-4">Open alerts</a>
+                    <div class="mt-4 flex flex-wrap gap-3"><a href="{{ route('alerts.index') }}" class="macho-secondary-action">Open alerts</a><a href="{{ route('notification-settings.index') }}" class="macho-secondary-action">Notification readiness</a></div>
                 </x-ui.table-shell>
                 <x-ui.table-shell title="Recent Activity" subtitle="A concise operator timeline across the account.">
                     @if ($recentEvents->isEmpty())<x-ui.empty-state title="No activity yet" message="Tests, scans, confirmations, and fault checks will appear here." />

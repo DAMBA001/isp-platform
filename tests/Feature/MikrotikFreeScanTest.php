@@ -110,4 +110,64 @@ class MikrotikFreeScanTest extends TestCase
         $this->assertDatabaseCount('scan_results', 1);
         $this->assertDatabaseCount('free_scan_attempts', 2);
     }
+
+    public function test_free_scan_fingerprint_blocks_new_account_bypass()
+    {
+        [$firstUser, $firstAccount] = $this->createUserAndAccount();
+        [$secondUser, $secondAccount] = $this->createUserAndAccount();
+
+        $firstSite = Site::create([
+            'account_id' => $firstAccount->id,
+            'name' => 'First Site',
+        ]);
+
+        $secondSite = Site::create([
+            'account_id' => $secondAccount->id,
+            'name' => 'Second Site',
+        ]);
+
+        $firstDevice = MikrotikDevice::create([
+            'account_id' => $firstAccount->id,
+            'site_id' => $firstSite->id,
+            'name' => 'Same Fingerprint Gateway',
+            'host' => '192.168.88.1',
+            'ssh_port' => 22,
+            'username' => 'admin',
+            'encrypted_password' => null,
+            'connection_type' => 'ssh',
+            'status' => 'pending',
+        ]);
+
+        $secondDevice = MikrotikDevice::create([
+            'account_id' => $secondAccount->id,
+            'site_id' => $secondSite->id,
+            'name' => 'Same Fingerprint Gateway Copy',
+            'host' => '192.168.88.1',
+            'ssh_port' => 22,
+            'username' => 'admin',
+            'encrypted_password' => null,
+            'connection_type' => 'ssh',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($firstUser)
+            ->post(route('mikrotik-devices.free-scan', [$firstSite, $firstDevice]))
+            ->assertSessionHas('success');
+
+        $secondMockFingerprint = app(\App\Services\FreeScanService::class)->mockScanData($secondDevice)['fingerprint'];
+
+        MikrotikFingerprint::query()->firstOrFail()->update([
+            'gateway_mac' => $secondMockFingerprint['gateway_mac'],
+            'fingerprint_hash' => $secondMockFingerprint['fingerprint_hash'],
+        ]);
+
+        $this->actingAs($secondUser)
+            ->post(route('mikrotik-devices.free-scan', [$secondSite, $secondDevice]))
+            ->assertRedirect(route('sites.show', $secondSite))
+            ->assertSessionHas('error', 'This MikroTik has already used its free scan. Subscribe to continue monitoring.');
+
+        $this->assertDatabaseCount('scan_results', 1);
+        $this->assertDatabaseCount('mikrotik_fingerprints', 1);
+        $this->assertDatabaseCount('free_scan_attempts', 2);
+    }
 }
