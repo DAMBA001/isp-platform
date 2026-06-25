@@ -136,3 +136,7 @@ The reset command targets only `demo@macho.test` / `Makarios Fastnet Demo`.
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 Before production deployment or a GitHub push, follow [docs/PRODUCTION_CHECKLIST.md](docs/PRODUCTION_CHECKLIST.md) and [docs/GITHUB_PUSH_CHECKLIST.md](docs/GITHUB_PUSH_CHECKLIST.md).
+
+## Demo and Showcase
+
+Use the local/demo account only after `php artisan macho:seed-demo`; `demo@macho.test` / `password` are not production credentials. For a structured presentation, use the [demo script](docs/DEMO_SCRIPT.md), [product one-pager](docs/PRODUCT_ONE_PAGER.md), [screenshot checklist](docs/SCREENSHOT_CHECKLIST.md), [customer pitch](docs/CUSTOMER_PITCH.md), and [investor/mentor pitch](docs/INVESTOR_PITCH.md).

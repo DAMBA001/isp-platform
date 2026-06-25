@@ -108,4 +108,22 @@ class ProductionReadinessTest extends TestCase
         $this->assertStringContainsString('git status --short', file_get_contents($githubChecklist));
         $this->assertStringContainsString('.env', file_get_contents($githubChecklist));
     }
+
+    public function test_demo_and_showcase_documents_exist_and_mark_credentials_as_demo_only(): void
+    {
+        foreach ([
+            'docs/DEMO_SCRIPT.md',
+            'docs/PRODUCT_ONE_PAGER.md',
+            'docs/SCREENSHOT_CHECKLIST.md',
+            'docs/CUSTOMER_PITCH.md',
+            'docs/INVESTOR_PITCH.md',
+        ] as $path) {
+            $this->assertFileExists(base_path($path));
+        }
+
+        $demoScript = file_get_contents(base_path('docs/DEMO_SCRIPT.md'));
+        $this->assertStringContainsString('local/demo-only', $demoScript);
+        $this->assertStringContainsString('/scanner-readiness', $demoScript);
+        $this->assertStringContainsString('Read-only', file_get_contents(base_path('docs/PRODUCT_ONE_PAGER.md')));
+    }
 }
