@@ -94,6 +94,8 @@ class FaultDetectionTest extends TestCase
 
     public function test_fault_detection_runs_after_scan_if_chains_exist(): void
     {
+        config(['services.mikrotik.scanner_mode' => 'mock']);
+
         [$user, $account] = $this->createUserAndAccount();
         [$site, $device] = $this->createSiteAndDevice($account);
         $chain = $this->createChain($account, $site, $device);

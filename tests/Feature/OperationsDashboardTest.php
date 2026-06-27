@@ -16,6 +16,13 @@ class OperationsDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['services.mikrotik.scanner_mode' => 'mock']);
+    }
+
     public function test_user_sees_only_own_scans_in_scan_history(): void
     {
         [$user, $account] = $this->createUserAndAccount();

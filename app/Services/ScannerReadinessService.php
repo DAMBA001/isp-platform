@@ -7,13 +7,15 @@ use Symfony\Component\Process\Process;
 class ScannerReadinessService
 {
     public const ALLOWED_COMMANDS = [
-        'identity' => '/system identity print',
         'resource' => '/system resource print',
         'interfaces' => '/interface print terse',
-        'ethernet' => '/interface ethernet print terse',
+        'bridges' => '/interface bridge print terse',
+        'bridge_ports' => '/interface bridge port print terse',
         'bridge_hosts' => '/interface bridge host print terse',
-        'dhcp_leases' => '/ip dhcp-server lease print terse',
+        'ip_addresses' => '/ip address print terse',
         'arp' => '/ip arp print terse',
+        'dhcp_leases' => '/ip dhcp-server lease print terse',
+        'identity' => '/system identity print',
     ];
 
     private const FORBIDDEN_PATHS = [
@@ -25,7 +27,6 @@ class ScannerReadinessService
         '/radius',
         '/system script',
         '/system scheduler',
-        '/interface bridge port',
         '/ip dhcp-server set',
     ];
 

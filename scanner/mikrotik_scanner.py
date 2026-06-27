@@ -16,13 +16,15 @@ except ImportError:
 
 
 READ_ONLY_COMMANDS = {
-    "identity": "/system identity print",
     "resource": "/system resource print",
     "interfaces": "/interface print terse",
-    "ethernet": "/interface ethernet print terse",
+    "bridges": "/interface bridge print terse",
+    "bridge_ports": "/interface bridge port print terse",
     "bridge_hosts": "/interface bridge host print terse",
-    "dhcp_leases": "/ip dhcp-server lease print terse",
+    "ip_addresses": "/ip address print terse",
     "arp": "/ip arp print terse",
+    "dhcp_leases": "/ip dhcp-server lease print terse",
+    "identity": "/system identity print",
 }
 
 
@@ -50,7 +52,10 @@ def scan_mikrotik(host, port, username, password):
             "router_identity": None,
             "resource_read": False,
             "interfaces_read": False,
+            "bridges_read": False,
+            "bridge_ports_read": False,
             "bridge_hosts_read": False,
+            "ip_addresses_read": False,
             "dhcp_leases_read": False,
             "arp_read": False,
         },
@@ -100,8 +105,17 @@ def scan_mikrotik(host, port, username, password):
             if key == "interfaces" and output:
                 result["summary"]["interfaces_read"] = True
 
+            if key == "bridges" and output:
+                result["summary"]["bridges_read"] = True
+
+            if key == "bridge_ports" and output:
+                result["summary"]["bridge_ports_read"] = True
+
             if key == "bridge_hosts" and output:
                 result["summary"]["bridge_hosts_read"] = True
+
+            if key == "ip_addresses" and output:
+                result["summary"]["ip_addresses_read"] = True
 
             if key == "dhcp_leases" and output:
                 result["summary"]["dhcp_leases_read"] = True
@@ -138,7 +152,7 @@ def main():
     parser.add_argument("--password-stdin", action="store_true")
 
     args = parser.parse_args()
-    password = sys.stdin.read() if args.password_stdin else None
+    password = sys.stdin.read().rstrip("\r\n") if args.password_stdin else None
 
     if password is None:
         print(json.dumps({

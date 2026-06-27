@@ -175,4 +175,25 @@ class ProductionReadinessTest extends TestCase
         $this->assertSame('MACHO', $manifest['short_name'] ?? null);
         $this->assertSame('standalone', $manifest['display'] ?? null);
     }
+
+    public function test_real_field_trial_runbook_and_notes_template_exist_and_stay_read_only(): void
+    {
+        $runbookPath = base_path('docs/REAL_FIELD_TRIAL_RUNBOOK.md');
+        $templatePath = base_path('docs/FIELD_TRIAL_NOTES_TEMPLATE.md');
+
+        $this->assertFileExists($runbookPath);
+        $this->assertFileExists($templatePath);
+
+        $runbook = file_get_contents($runbookPath);
+        $template = file_get_contents($templatePath);
+
+        $this->assertStringContainsString('Do not add MikroTik write/configuration commands', $runbook);
+        $this->assertStringContainsString('MIKROTIK_SCANNER_MODE=real', $runbook);
+        $this->assertStringContainsString('macho:scanner-check', $runbook);
+        $this->assertStringContainsString('Build chains manually in physical order', $runbook);
+        $this->assertStringContainsString('MIKROTIK_SCANNER_MODE=mock', $runbook);
+        $this->assertStringContainsString('Do not record real passwords', $template);
+        $this->assertStringContainsString('NAT/router-mode blind spots', $template);
+        $this->assertStringContainsString('Fault Check', $template);
+    }
 }

@@ -19,6 +19,13 @@ class MonitoringTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['services.mikrotik.scanner_mode' => 'mock']);
+    }
+
     public function test_starter_plan_cannot_enable_monitoring_when_continuous_monitoring_is_false(): void
     {
         [$user, $account] = $this->createSubscribedUser(false);

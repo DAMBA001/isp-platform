@@ -18,6 +18,13 @@ class MikrotikFreeScanTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['services.mikrotik.scanner_mode' => 'mock']);
+    }
+
     protected function createUserAndAccount()
     {
         $account = Account::create([

@@ -10,13 +10,15 @@ MACHO APP real scanner mode is read-only. The scanner must only run:
 /system identity print
 /system resource print
 /interface print terse
-/interface ethernet print terse
+/interface bridge print terse
+/interface bridge port print terse
 /interface bridge host print terse
-/ip dhcp-server lease print terse
+/ip address print terse
 /ip arp print terse
+/ip dhcp-server lease print terse
 ```
 
-Do not add write/configuration commands. Do not touch Hotspot, PPPoE, RADIUS, queues, firewall, NAT, IP pools, bridge ports, scripts, schedulers, or billing systems.
+Do not add write/configuration commands. Do not change Hotspot, PPPoE, RADIUS, queues, firewall, NAT, IP pools, bridge ports, scripts, schedulers, or billing systems.
 
 ## MikroTik User Guidance
 

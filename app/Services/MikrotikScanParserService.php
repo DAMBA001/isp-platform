@@ -7,11 +7,14 @@ class MikrotikScanParserService
     public function parse(array $scannerResult): array
     {
         if (! ($scannerResult['success'] ?? false)) {
+            $message = $scannerResult['safe_message']
+                ?? $scannerResult['error']
+                ?? 'Real MikroTik scanner failed.';
+
             return [
                 'success' => false,
-                'message' => $scannerResult['safe_message']
-                    ?? $scannerResult['error']
-                    ?? 'Real MikroTik scanner failed.',
+                'message' => $message,
+                'safe_message' => $message,
                 'error_code' => $scannerResult['error_code'] ?? 'scanner_failed',
                 'technical_hint' => $scannerResult['technical_hint'] ?? null,
                 'stage' => $scannerResult['stage'] ?? 'scanner',
@@ -22,12 +25,11 @@ class MikrotikScanParserService
         $identity = $this->parseIdentity($raw['identity']['output'] ?? '');
         $resource = $this->parseResource($raw['resource']['output'] ?? '');
         $interfaces = $this->parseTerseRows($raw['interfaces']['output'] ?? '');
-        $ethernetInterfaces = $this->parseTerseRows($raw['ethernet']['output'] ?? '');
         $bridgeHosts = $this->parseTerseRows($raw['bridge_hosts']['output'] ?? '');
         $dhcpLeases = $this->parseTerseRows($raw['dhcp_leases']['output'] ?? '');
         $arpEntries = $this->parseTerseRows($raw['arp']['output'] ?? '');
 
-        $interfaceMacs = $this->interfaceMacs($interfaces, $ethernetInterfaces);
+        $interfaceMacs = $this->interfaceMacs($interfaces);
         $gatewayMac = $interfaceMacs[0] ?? '00:00:00:00:00:00';
         $detectedDevices = $this->detectedDevices($bridgeHosts, $dhcpLeases, $arpEntries, $interfaceMacs);
         $apMacSnapshot = collect($detectedDevices)
@@ -40,6 +42,7 @@ class MikrotikScanParserService
             return [
                 'success' => false,
                 'message' => 'MikroTik returned no bridge hosts.',
+                'safe_message' => 'MikroTik returned no bridge hosts.',
                 'error_code' => 'no_bridge_hosts',
                 'technical_hint' => 'The read-only scanner reached the router, but /interface bridge host print terse returned no rows.',
                 'stage' => 'parse_bridge_hosts',
@@ -309,9 +312,9 @@ class MikrotikScanParserService
         ];
     }
 
-    private function interfaceMacs(array $interfaces, array $ethernetInterfaces): array
+    private function interfaceMacs(array $interfaces): array
     {
-        return collect(array_merge($ethernetInterfaces, $interfaces))
+        return collect($interfaces)
             ->pluck('mac-address')
             ->map(fn ($mac) => $this->normalizeMac($mac))
             ->filter()
