@@ -13,6 +13,9 @@ use App\Models\GatewayHealth;
 use App\Models\DetectedDevice;
 use App\Models\MikrotikFingerprint;
 use App\Models\FreeScanAttempt;
+use App\Services\FreeScanService;
+use App\Services\MikrotikScanParserService;
+use App\Services\MikrotikScannerService;
 
 class MikrotikFreeScanTest extends TestCase
 {
@@ -175,6 +178,60 @@ class MikrotikFreeScanTest extends TestCase
 
         $this->assertDatabaseCount('scan_results', 1);
         $this->assertDatabaseCount('mikrotik_fingerprints', 1);
+        $this->assertDatabaseCount('free_scan_attempts', 2);
+    }
+
+    public function test_field_scan_command_saves_scan_after_free_scan_limit_is_used()
+    {
+        config(['services.mikrotik.scanner_mode' => 'real']);
+
+        app()->bind(MikrotikScannerService::class, function () {
+            return new class(app(MikrotikScanParserService::class)) extends MikrotikScannerService {
+                public function scanForAps(MikrotikDevice $device): array
+                {
+                    return app(FreeScanService::class)->mockScanData($device);
+                }
+            };
+        });
+
+        [$user, $account] = $this->createUserAndAccount();
+
+        $site = Site::create([
+            'account_id' => $account->id,
+            'name' => 'Field Site',
+        ]);
+
+        $device = MikrotikDevice::create([
+            'account_id' => $account->id,
+            'site_id' => $site->id,
+            'name' => 'Field Gateway',
+            'host' => '10.10.0.1',
+            'ssh_port' => 22,
+            'username' => 'macho_read',
+            'encrypted_password' => 'secret',
+            'connection_type' => 'ssh',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('mikrotik-devices.free-scan', [$site, $device]))
+            ->assertSessionHas('success');
+
+        $this->artisan('macho:field-scan', ['gateway' => $device->id])
+            ->expectsOutputToContain('scan result URL: http://127.0.0.1:8080/scan-results/')
+            ->expectsOutputToContain('detected devices: 8')
+            ->expectsOutputToContain('AP candidates: 5')
+            ->expectsOutputToContain('gateway health: status=online')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseCount('scan_results', 2);
+        $this->assertDatabaseHas('scan_results', [
+            'mikrotik_device_id' => $device->id,
+            'scan_type' => 'field_scan',
+            'scan_status' => 'success',
+        ]);
+        $this->assertDatabaseCount('gateway_health', 2);
+        $this->assertDatabaseCount('detected_devices', 16);
         $this->assertDatabaseCount('free_scan_attempts', 2);
     }
 }

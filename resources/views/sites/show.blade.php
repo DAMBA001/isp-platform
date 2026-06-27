@@ -4,6 +4,7 @@
         $canManageOperationalData = $rolePermissions->canManageOperationalData(auth()->user());
         $canRunOperationalActions = $rolePermissions->canRunOperationalActions(auth()->user());
         $scannerMode = config('services.mikrotik.scanner_mode', 'mock');
+        $singleMikrotik = $site->mikrotikDevices->count() === 1 ? $site->mikrotikDevices->first() : null;
     @endphp
 
     <x-slot name="header">
@@ -108,7 +109,7 @@
                 </div>
             </div>
 
-            <div class="macho-card overflow-hidden">
+            <div id="mikrotik-gateways" class="macho-card overflow-hidden">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>
@@ -130,8 +131,8 @@
                         </div>
 
                         <div class="flex gap-2">
-                            @if ($canRunOperationalActions && $site->mikrotikDevices->count() > 0)
-                                <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $site->mikrotikDevices->first()]) }}">
+                            @if ($canRunOperationalActions && $singleMikrotik)
+                                <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $singleMikrotik]) }}">
                                     @csrf
 
                                     <button type="submit"
@@ -139,6 +140,11 @@
                                         Scan for APs
                                     </button>
                                 </form>
+                            @elseif ($canRunOperationalActions && $site->mikrotikDevices->count() > 1)
+                                <a href="#mikrotik-gateways"
+                                   class="macho-secondary-action">
+                                    Choose gateway row
+                                </a>
                             @endif
 
                             @if ($canManageOperationalData)
@@ -473,8 +479,8 @@
                                 Add and test a MikroTik gateway, then run Scan for APs to discover likely access points and connected devices.
                             </p>
 
-                            @if ($canRunOperationalActions && $site->mikrotikDevices->count() > 0)
-                                <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $site->mikrotikDevices->first()]) }}" class="mt-4">
+                            @if ($canRunOperationalActions && $singleMikrotik)
+                                <form method="POST" action="{{ route('mikrotik-devices.free-scan', [$site, $singleMikrotik]) }}" class="mt-4">
                                     @csrf
 
                                     <button type="submit"
@@ -482,6 +488,11 @@
                                         Scan for APs
                                     </button>
                                 </form>
+                            @elseif ($canRunOperationalActions && $site->mikrotikDevices->count() > 1)
+                                <a href="#mikrotik-gateways"
+                                   class="inline-block mt-4 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-md text-sm font-semibold hover:bg-gray-50">
+                                    Choose gateway row
+                                </a>
                             @elseif ($canManageOperationalData)
                                 <a href="{{ route('mikrotik-devices.create', $site) }}"
                                    class="inline-block mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-semibold hover:bg-indigo-700">

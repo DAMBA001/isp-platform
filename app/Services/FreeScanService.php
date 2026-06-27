@@ -17,6 +17,16 @@ class FreeScanService
 {
     public function run(Request $request, MikrotikDevice $device): array
     {
+        return $this->runScan($request, $device, true, 'free_scan');
+    }
+
+    public function runFieldTrial(Request $request, MikrotikDevice $device): array
+    {
+        return $this->runScan($request, $device, false, 'field_scan');
+    }
+
+    private function runScan(Request $request, MikrotikDevice $device, bool $enforceFreeScanLimit, string $scanType): array
+    {
         $mode = config('services.mikrotik.scanner_mode', 'mock');
 
         if ($mode === 'mock') {
@@ -28,11 +38,15 @@ class FreeScanService
                 return [
                     'success' => false,
                     'message' => $scanData['message'] ?? 'Real MikroTik scanner failed. Check connection settings and try again.',
+                    'safe_message' => $scanData['safe_message'] ?? $scanData['message'] ?? null,
+                    'error_code' => $scanData['error_code'] ?? 'scanner_failed',
+                    'stage' => $scanData['stage'] ?? 'scanner',
+                    'technical_hint' => $scanData['technical_hint'] ?? null,
                 ];
             }
         }
 
-        return DB::transaction(function () use ($request, $device, $scanData, $mode) {
+        return DB::transaction(function () use ($request, $device, $scanData, $mode, $enforceFreeScanLimit, $scanType) {
             $gatewayMac = $scanData['fingerprint']['gateway_mac'];
             $fingerprintHash = $scanData['fingerprint']['fingerprint_hash'];
 
@@ -40,7 +54,7 @@ class FreeScanService
                 ->lockForUpdate()
                 ->first();
 
-            if ($fingerprint && $fingerprint->free_scan_used) {
+            if ($enforceFreeScanLimit && $fingerprint && $fingerprint->free_scan_used) {
                 FreeScanAttempt::create([
                     'account_id' => $device->account_id,
                     'site_id' => $device->site_id,
@@ -110,7 +124,7 @@ class FreeScanService
                 'account_id' => $device->account_id,
                 'site_id' => $device->site_id,
                 'mikrotik_device_id' => $device->id,
-                'scan_type' => 'free_scan',
+                'scan_type' => $scanType,
                 'scan_status' => 'success',
                 'started_at' => now(),
                 'finished_at' => now(),

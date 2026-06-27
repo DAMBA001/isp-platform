@@ -17,9 +17,11 @@ use App\Models\Site;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\MonitoringService;
+use App\Services\FreeScanService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -120,6 +122,75 @@ Artisan::command('macho:scanner-check', function (ScannerReadinessService $readi
 
     return 0;
 })->purpose('Check read-only MikroTik scanner readiness');
+
+Artisan::command('macho:field-scan {gateway : MikroTik gateway ID} {--url=http://127.0.0.1:8080 : Base browser URL for the printed scan result link}', function (FreeScanService $freeScanService) {
+    $gatewayId = (int) $this->argument('gateway');
+    $baseUrl = rtrim((string) $this->option('url'), '/');
+
+    if (config('services.mikrotik.scanner_mode', 'mock') !== 'real') {
+        $this->error('ERROR_CODE=scanner_mode_not_real');
+        $this->error('STAGE=preflight');
+        $this->error('MESSAGE=Field scan requires MIKROTIK_SCANNER_MODE=real so it does not save mock scan data.');
+
+        return 1;
+    }
+
+    $device = MikrotikDevice::with('site')->find($gatewayId);
+
+    if (! $device) {
+        $this->error('ERROR_CODE=gateway_not_found');
+        $this->error('STAGE=preflight');
+        $this->error('MESSAGE=No MikroTik gateway was found for ID ' . $gatewayId . '.');
+
+        return 1;
+    }
+
+    $this->line('Running read-only field scan for gateway ID ' . $device->id . ' (' . $device->name . ').');
+    $this->line('Host: ' . $device->host . ':' . $device->ssh_port);
+    $this->line('Site ID: ' . $device->site_id . ' | Account ID: ' . $device->account_id);
+
+    $request = Request::create('/artisan/macho/field-scan', 'POST', [], [], [], [
+        'REMOTE_ADDR' => '127.0.0.1',
+        'HTTP_USER_AGENT' => 'macho:field-scan',
+    ]);
+
+    $result = $freeScanService->runFieldTrial($request, $device);
+
+    if (! ($result['success'] ?? false)) {
+        $this->error('ERROR_CODE=' . ($result['error_code'] ?? 'scanner_failed'));
+        $this->error('STAGE=' . ($result['stage'] ?? 'scanner'));
+        $this->error('MESSAGE=' . ($result['safe_message'] ?? $result['message'] ?? 'Field scan failed.'));
+
+        if (filled($result['technical_hint'] ?? null)) {
+            $this->warn('HINT=' . $result['technical_hint']);
+        }
+
+        return 1;
+    }
+
+    $scanResult = ScanResult::with(['gatewayHealth', 'detectedDevices'])->findOrFail($result['scan_result_id']);
+    $devicesCount = $scanResult->detectedDevices->count();
+    $apCandidatesCount = $scanResult->detectedDevices
+        ->whereIn('device_category', ['likely_ap', 'possible_ap'])
+        ->count();
+    $health = $scanResult->gatewayHealth;
+    $healthSummary = $health
+        ? 'status=' . $health->status
+            . ', identity=' . ($health->router_identity ?: 'unknown')
+            . ', cpu=' . ($health->cpu_usage_percent ?? 'n/a') . '%'
+            . ', memory_used=' . ($health->memory_used_percent ?? 'n/a') . '%'
+            . ', uptime=' . ($health->uptime ?: 'unknown')
+        : 'No gateway health record was saved.';
+
+    $this->info('Field scan saved successfully.');
+    $this->line('scan result ID: ' . $scanResult->id);
+    $this->line('scan result URL: ' . $baseUrl . '/scan-results/' . $scanResult->id);
+    $this->line('detected devices: ' . $devicesCount);
+    $this->line('AP candidates: ' . $apCandidatesCount);
+    $this->line('gateway health: ' . $healthSummary);
+
+    return 0;
+})->purpose('Run a local read-only field scan for one gateway and save the scan result');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

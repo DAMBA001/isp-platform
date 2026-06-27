@@ -168,22 +168,26 @@ class MikrotikDeviceController extends Controller
         }
 
         if (! ($result['alert_created'] ?? false)) {
+            $failureMessage = $this->scanFailureMessage($mikrotikDevice, $result);
+
             $alerts->createAlert(
                 $request->user()->account_id,
                 $site->id,
                 'ap_scan_failed',
                 'warning',
                 'AP scan failed',
-                $result['message'] ?? 'Free scan failed.',
+                $failureMessage,
                 $mikrotikDevice->id,
                 'MikrotikDevice',
                 $mikrotikDevice->id
             );
+        } else {
+            $failureMessage = $this->scanFailureMessage($mikrotikDevice, $result);
         }
 
         return redirect()
             ->route('sites.show', $site)
-            ->with('error', $result['message'] ?? 'Free scan failed.');
+            ->with('error', $failureMessage);
     }
 
     public function updateMonitoring(
@@ -249,5 +253,22 @@ class MikrotikDeviceController extends Controller
             $device->site_id === $site->id,
             403
         );
+    }
+
+    private function scanFailureMessage(MikrotikDevice $device, array $result): string
+    {
+        $message = $result['safe_message'] ?? $result['message'] ?? 'Free scan failed.';
+        $details = array_filter([
+            $result['error_code'] ?? null,
+            $result['stage'] ?? null,
+        ]);
+
+        if ($details !== []) {
+            return "Scan for APs failed for {$device->name} (gateway ID {$device->id}): {$message} ["
+                . implode(' / ', $details)
+                . ']';
+        }
+
+        return $message;
     }
 }
