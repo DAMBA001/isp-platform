@@ -189,8 +189,8 @@ class ScannerReadinessTest extends TestCase
             'source_bridge' => true,
             'confidence_score' => 90,
             'device_category' => 'likely_ap',
-            'detection_reasons' => ['Seen in bridge host table', 'Hostname resembles AP, CPE, or radio equipment'],
-            'detection_warnings' => ['Needs field verification.'],
+            'detection_reasons' => ['Seen in bridge host table', 'Hostname resembles AP, CPE, radio, or infrastructure equipment'],
+            'detection_warnings' => ['Needs field verification before confirming as an AP.'],
         ]);
         DetectedDevice::create([
             'account_id' => $account->id,
@@ -222,7 +222,8 @@ class ScannerReadinessTest extends TestCase
             ->assertSee('High-confidence AP candidates')
             ->assertSee('Routers / gateway-like devices')
             ->assertSee('Ignored devices')
-            ->assertSee('Hostname resembles AP, CPE, or radio equipment')
+            ->assertSee('Hostname resembles AP, CPE, radio, or infrastructure equipment')
+            ->assertSee('Needs field verification')
             ->assertSee('Gateway interface MAC; not an AP candidate');
     }
 

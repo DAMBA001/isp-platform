@@ -36,9 +36,11 @@ class MikrotikScanParserServiceTest extends TestCase
         $client = collect($parsed['detected_devices'])->firstWhere('mac_address', '3C:2E:FF:91:10:01');
 
         $this->assertSame('possible_ap', $likelyAp['device_category']);
-        $this->assertSame(55, $likelyAp['confidence_score']);
+        $this->assertSame(65, $likelyAp['confidence_score']);
         $this->assertContains('Seen in bridge host table', $likelyAp['detection_reasons']);
         $this->assertContains('Vendor resembles network equipment', $likelyAp['detection_reasons']);
+        $this->assertContains('Connected through LAN-facing bridge port ether2', $likelyAp['detection_reasons']);
+        $this->assertContains('Needs field verification before confirming as an AP.', $likelyAp['detection_warnings']);
         $this->assertTrue($likelyAp['source_bridge']);
         $this->assertFalse($likelyAp['source_dhcp']);
         $this->assertFalse($likelyAp['source_arp']);
@@ -49,6 +51,39 @@ class MikrotikScanParserServiceTest extends TestCase
         $this->assertTrue($client['source_bridge']);
         $this->assertTrue($client['source_dhcp']);
         $this->assertTrue($client['source_arp']);
+    }
+
+    public function test_parser_promotes_ew1200_style_infrastructure_hostname_without_trusting_every_dhcp_client(): void
+    {
+        $fixture = $this->scannerFixture();
+        $fixture['raw']['bridge_hosts']['output'] = implode("\n", [
+            '0 mac-address=58:B4:BB:F1:70:9C bridge=bridge1 interface=ether3',
+            '1 mac-address=1E:32:C2:21:C3:78 bridge=bridge1 interface=ether4',
+        ]);
+        $fixture['raw']['dhcp_leases']['output'] = implode("\n", [
+            '0 address=10.10.255.254 mac-address=58:B4:BB:F1:70:9C host-name=EW1200-F1709C status=bound',
+            '1 address=10.10.124.65 mac-address=1E:32:C2:21:C3:78 host-name=TECNO-SPARK-Go-2025 status=bound',
+        ]);
+        $fixture['raw']['arp']['output'] = implode("\n", [
+            '0 address=10.10.255.254 mac-address=58:B4:BB:F1:70:9C interface=bridge1 complete=yes',
+            '1 address=10.10.124.65 mac-address=1E:32:C2:21:C3:78 interface=bridge1 complete=yes',
+        ]);
+
+        $parsed = (new MikrotikScanParserService())->parse($fixture);
+
+        $ew1200 = collect($parsed['detected_devices'])->firstWhere('mac_address', '58:B4:BB:F1:70:9C');
+        $phone = collect($parsed['detected_devices'])->firstWhere('mac_address', '1E:32:C2:21:C3:78');
+
+        $this->assertSame('Tenda', $ew1200['vendor']);
+        $this->assertSame('likely_ap', $ew1200['device_category']);
+        $this->assertGreaterThanOrEqual(80, $ew1200['confidence_score']);
+        $this->assertContains('Hostname resembles AP, CPE, radio, or infrastructure equipment', $ew1200['detection_reasons']);
+        $this->assertContains('Static-IP-like management address', $ew1200['detection_reasons']);
+        $this->assertContains('Needs field verification before confirming as an AP.', $ew1200['detection_warnings']);
+
+        $this->assertSame('client', $phone['device_category']);
+        $this->assertSame(20, $phone['confidence_score']);
+        $this->assertContains('Hostname resembles a phone, laptop, or client', $phone['detection_reasons']);
     }
 
     public function test_parser_returns_clear_failure_without_throwing(): void
@@ -100,7 +135,7 @@ class MikrotikScanParserServiceTest extends TestCase
         $this->assertTrue($parsed['success']);
         $this->assertSame('likely_ap', $highConfidenceAp['device_category']);
         $this->assertGreaterThanOrEqual(80, $highConfidenceAp['confidence_score']);
-        $this->assertContains('Hostname resembles AP, CPE, or radio equipment', $highConfidenceAp['detection_reasons']);
+        $this->assertContains('Hostname resembles AP, CPE, radio, or infrastructure equipment', $highConfidenceAp['detection_reasons']);
         $this->assertSame('likely_ap', $managementIpCandidate['device_category']);
         $this->assertContains('ARP-visible management-looking IP without DHCP lease', $managementIpCandidate['detection_reasons']);
         $this->assertSame('client', $client['device_category']);

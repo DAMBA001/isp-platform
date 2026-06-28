@@ -206,10 +206,27 @@ class MikrotikScanParserService
             ->all();
     }
 
+    public function classifyDetectedDevice(array $device): array
+    {
+        $base = $this->baseDevice($this->normalizeMac($device['mac_address'] ?? '') ?: '00:00:00:00:00:00', (bool) ($device['is_gateway'] ?? false));
+
+        return $this->classifyDevice(array_merge($base, [
+            'vendor' => $device['vendor'] ?? 'Unknown',
+            'source_bridge' => (bool) ($device['source_bridge'] ?? false),
+            'source_dhcp' => (bool) ($device['source_dhcp'] ?? false),
+            'source_arp' => (bool) ($device['source_arp'] ?? false),
+            'bridge_interface' => $device['bridge_interface'] ?? null,
+            'dhcp_ip' => $device['dhcp_ip'] ?? null,
+            'dhcp_hostname' => $device['dhcp_hostname'] ?? null,
+            'arp_ip' => $device['arp_ip'] ?? null,
+        ]));
+    }
+
     private function classifyDevice(array $device): array
     {
         $vendor = $this->vendorForMac($device['mac_address']);
         $hostName = strtolower((string) $device['dhcp_hostname']);
+        $ip = $device['dhcp_ip'] ?: $device['arp_ip'];
         $device['vendor'] = $vendor;
         $device['detection_reasons'] = [];
         $device['detection_warnings'] = [];
@@ -222,11 +239,17 @@ class MikrotikScanParserService
             return $device;
         }
 
-        $apHostname = preg_match('/(^|[-_.])(ap|cpe|ubnt|radio|tower)([-_.]|$)|nanostation|litebeam|powerbeam/i', $hostName) === 1;
+        $apHostname = preg_match('/(^|[-_.])(ap|cpe|ubnt|radio|tower|ew\d+|eap|wap|omada)([-_.]|$)|nanostation|litebeam|powerbeam|airgrid|airmax|rocket|sector/i', $hostName) === 1;
         $routerHostname = preg_match('/router|gateway|mikrotik|rb\d|gw[-_.]/i', $hostName) === 1;
-        $clientHostname = preg_match('/phone|iphone|android|laptop|notebook|tablet|printer|samsung|macbook/i', $hostName) === 1;
-        $networkVendor = in_array($vendor, ['TP-Link', 'Tenda', 'Ubiquiti'], true);
+        $clientHostname = preg_match('/phone|iphone|android|laptop|notebook|tablet|printer|samsung|macbook|galaxy|infinix|tecno|itel|spark|redmi|huawei|oppo|vivo|xiaomi|hot[-_. ]?\d/i', $hostName) === 1;
+        $macLikeHostname = preg_match('/^(1:)?[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i', $hostName) === 1;
+        $networkVendor = in_array($vendor, ['TP-Link', 'Tenda', 'Ubiquiti', 'MikroTik'], true);
         $arpOnlyIp = $device['source_arp'] && ! $device['source_dhcp'] && filled($device['arp_ip']);
+        $noDhcpHostname = ! filled($device['dhcp_hostname']);
+        $lanBridgePort = $device['source_bridge']
+            && filled($device['bridge_interface'])
+            && ! str_starts_with(strtolower((string) $device['bridge_interface']), 'wlan');
+        $staticLikeIp = $this->staticLikeIp($ip);
 
         if ($routerHostname) {
             $device['confidence_score'] = 5;
@@ -253,33 +276,52 @@ class MikrotikScanParserService
             $score += 35;
             $device['detection_reasons'][] = 'Seen in bridge host table';
         }
+        if ($lanBridgePort) {
+            $score += 10;
+            $device['detection_reasons'][] = 'Connected through LAN-facing bridge port ' . $device['bridge_interface'];
+        }
         if ($apHostname) {
             $score += 35;
-            $device['detection_reasons'][] = 'Hostname resembles AP, CPE, or radio equipment';
+            $device['detection_reasons'][] = 'Hostname resembles AP, CPE, radio, or infrastructure equipment';
         }
         if ($networkVendor) {
             $score += 20;
             $device['detection_reasons'][] = 'Vendor resembles network equipment';
         }
         if ($arpOnlyIp) {
-            $score += 15;
+            $score += 20;
             $device['detection_reasons'][] = 'ARP-visible management-looking IP without DHCP lease';
             $device['detection_warnings'][] = 'This may be a static management IP; verify it in the field.';
         }
+        if ($device['source_bridge'] && $device['source_arp'] && $noDhcpHostname) {
+            $score += 8;
+            $device['detection_reasons'][] = 'No DHCP hostname; behaves like stable infrastructure';
+        }
+        if ($staticLikeIp) {
+            $score += 15;
+            $device['detection_reasons'][] = 'Static-IP-like management address';
+            $device['detection_warnings'][] = 'Static-looking IPs still need field verification.';
+        }
         if ($device['source_dhcp'] && ! $apHostname) {
-            $score -= 10;
+            $score -= $networkVendor ? 5 : 15;
             $device['detection_reasons'][] = 'Appears as a DHCP client';
+        }
+        if ($macLikeHostname) {
+            $score -= 10;
+            $device['detection_reasons'][] = 'DHCP hostname is only a MAC/client-id, not infrastructure evidence';
         }
 
         if ($score >= 70) {
             $device['confidence_score'] = min($score, 95);
             $device['device_category'] = 'likely_ap';
+            $device['detection_warnings'][] = 'Needs field verification before confirming as an AP.';
             return $device;
         }
 
-        if ($score >= 45) {
+        if ($score >= 50) {
             $device['confidence_score'] = $score;
             $device['device_category'] = 'possible_ap';
+            $device['detection_warnings'][] = 'Needs field verification before confirming as an AP.';
             return $device;
         }
 
@@ -399,11 +441,23 @@ class MikrotikScanParserService
 
         return match ($prefix) {
             'C0:25:E9', 'F4:F2:6D', '50:C7:BF' => 'TP-Link',
-            '58:D9:D5', 'C8:3A:35' => 'Tenda',
+            '58:D9:D5', 'C8:3A:35', '58:B4:BB' => 'Tenda',
             '24:A4:3C', '78:8A:20' => 'Ubiquiti',
             'A4:C3:F0', 'F0:18:98' => 'Apple',
             '3C:2E:FF', 'E8:50:8B' => 'Samsung',
             default => 'Unknown',
         };
+    }
+
+    private function staticLikeIp(?string $ip): bool
+    {
+        if (! $ip || ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return false;
+        }
+
+        $parts = array_map('intval', explode('.', $ip));
+        $last = $parts[3] ?? null;
+
+        return in_array($last, [1, 2, 253, 254], true);
     }
 }

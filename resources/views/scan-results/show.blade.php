@@ -226,6 +226,7 @@
                         $groupLabels = [
                             'high_confidence_aps' => ['High-confidence AP candidates', 'Likely AP'],
                             'medium_confidence_aps' => ['Medium-confidence AP candidates', 'Possible AP'],
+                            'low_confidence_review' => ['Low-confidence infrastructure signals', 'Review'],
                             'clients' => ['Clients', 'Client'],
                             'routers' => ['Routers / gateway-like devices', 'Router'],
                             'unknown' => ['Unknown devices', 'Unknown'],
@@ -239,6 +240,7 @@
                     @foreach ($groupLabels as $groupKey => [$groupTitle, $badgeLabel])
                         @php($groupDevices = $deviceGroups[$groupKey])
                         @if ($groupDevices->isNotEmpty())
+                            @php($isLowReviewGroup = $groupKey === 'low_confidence_review')
                             <section class="{{ $loop->first ? '' : 'mt-7 border-t border-slate-100 pt-6' }}">
                                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                                     <h4 class="font-black text-slate-900">{{ $groupTitle }}</h4>
@@ -259,18 +261,28 @@
 
                             <tbody>
                             @foreach ($groupDevices as $detectedDevice)
+                                @php($rawEvidence = $rawDeviceEvidence->get(strtoupper($detectedDevice->mac_address), []))
+                                @php($bridgePort = $rawEvidence['bridge_interface'] ?? null)
+                                @php($confidenceBand = $detectedDevice->confidence_score >= 70 ? 'High' : ($detectedDevice->confidence_score >= 50 ? 'Medium' : 'Low'))
+                                @php($needsFieldVerification = in_array($detectedDevice->device_category, ['likely_ap', 'possible_ap'], true) || $isLowReviewGroup)
                                 <tr class="border-b">
                                     <td class="macho-id py-3 font-semibold">
                                         {{ $detectedDevice->mac_address }}
                                     </td>
 
                                     <td class="py-3">
-                                        {{ $detectedDevice->vendor ?? 'Unknown' }}
+                                        <p class="font-semibold">{{ $detectedDevice->vendor ?? 'Unknown' }}</p>
+                                        @if ($detectedDevice->dhcp_hostname)
+                                            <p class="mt-1 text-xs text-slate-500">{{ $detectedDevice->dhcp_hostname }}</p>
+                                        @endif
                                     </td>
 
                                     <td class="py-3">
                                         <span class="font-black text-slate-900">{{ $detectedDevice->confidence_score }}%</span>
-                                        <span class="ml-1 text-xs text-slate-500">{{ $badgeLabel }}</span>
+                                        <span class="ml-1 text-xs text-slate-500">{{ $confidenceBand }} · {{ $badgeLabel }}</span>
+                                        @if ($needsFieldVerification)
+                                            <p class="mt-1 text-xs font-semibold text-amber-700">Needs field verification</p>
+                                        @endif
                                     </td>
 
                                     <td class="py-3">
@@ -286,6 +298,9 @@
 
                                     <td class="py-3">
                                         <span class="macho-id">{{ $detectedDevice->dhcp_ip ?? $detectedDevice->arp_ip ?? 'No IP' }}</span>
+                                        @if ($bridgePort)
+                                            <p class="mt-1 text-xs text-slate-500">Bridge port: {{ $bridgePort }}</p>
+                                        @endif
                                     </td>
 
                                     <td class="py-3 text-right">

@@ -18,6 +18,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\MonitoringService;
 use App\Services\FreeScanService;
+use App\Services\MikrotikScanParserService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
@@ -191,6 +192,70 @@ Artisan::command('macho:field-scan {gateway : MikroTik gateway ID} {--url=http:/
 
     return 0;
 })->purpose('Run a local read-only field scan for one gateway and save the scan result');
+
+Artisan::command('macho:rescore-scan {scanResult : Scan result ID}', function (MikrotikScanParserService $parser) {
+    $scanResult = ScanResult::with('detectedDevices')->find((int) $this->argument('scanResult'));
+
+    if (! $scanResult) {
+        $this->error('Scan result not found.');
+
+        return 1;
+    }
+
+    $rawDevices = collect($scanResult->raw_summary_json['detected_devices'] ?? [])
+        ->keyBy(fn (array $device) => strtoupper((string) ($device['mac_address'] ?? '')));
+
+    if ($rawDevices->isEmpty()) {
+        $this->error('Scan result does not contain saved detected-device evidence.');
+
+        return 1;
+    }
+
+    $before = $scanResult->detectedDevices
+        ->whereIn('device_category', ['likely_ap', 'possible_ap'])
+        ->count();
+    $updated = 0;
+
+    foreach ($scanResult->detectedDevices as $detectedDevice) {
+        if ($detectedDevice->ignored) {
+            continue;
+        }
+
+        $evidence = $rawDevices->get(strtoupper($detectedDevice->mac_address), []);
+        $classified = $parser->classifyDetectedDevice(array_merge($evidence, [
+            'mac_address' => $detectedDevice->mac_address,
+            'source_bridge' => $detectedDevice->source_bridge,
+            'source_dhcp' => $detectedDevice->source_dhcp,
+            'source_arp' => $detectedDevice->source_arp,
+            'dhcp_ip' => $detectedDevice->dhcp_ip,
+            'dhcp_hostname' => $detectedDevice->dhcp_hostname,
+            'arp_ip' => $detectedDevice->arp_ip,
+        ]));
+
+        $detectedDevice->update([
+            'vendor' => $classified['vendor'],
+            'confidence_score' => $classified['confidence_score'],
+            'device_category' => $classified['device_category'],
+            'detection_reasons' => $classified['detection_reasons'],
+            'detection_warnings' => $classified['detection_warnings'],
+        ]);
+
+        $updated++;
+    }
+
+    $scanResult->refresh()->load('detectedDevices');
+    $after = $scanResult->detectedDevices
+        ->whereIn('device_category', ['likely_ap', 'possible_ap'])
+        ->count();
+
+    $this->info('Scan result rescored.');
+    $this->line('scan_result_id: ' . $scanResult->id);
+    $this->line('devices_updated: ' . $updated);
+    $this->line('ap_candidates_before: ' . $before);
+    $this->line('ap_candidates_after: ' . $after);
+
+    return 0;
+})->purpose('Rescore saved detected devices from existing read-only scan evidence');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [
