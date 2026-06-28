@@ -74,7 +74,7 @@ class MikrotikFreeScanTest extends TestCase
         $this->assertNotNull($device->fresh()->last_seen_at);
     }
 
-    public function test_free_scan_creates_records_and_blocks_subsequent()
+    public function test_browser_scan_for_aps_uses_field_scan_path_and_can_repeat()
     {
         [$user, $account] = $this->createUserAndAccount();
 
@@ -95,7 +95,6 @@ class MikrotikFreeScanTest extends TestCase
             'status' => 'pending',
         ]);
 
-        // First scan (should succeed)
         $response1 = $this->actingAs($user)
             ->post(route('mikrotik-devices.free-scan', [$site, $device]));
 
@@ -109,19 +108,19 @@ class MikrotikFreeScanTest extends TestCase
         $this->assertDatabaseCount('detected_devices', 8);
         $this->assertDatabaseCount('mikrotik_fingerprints', 1);
         $this->assertDatabaseCount('free_scan_attempts', 1);
+        $this->assertSame('field_scan', $scanResult->scan_type);
 
-        // Second scan (should be blocked)
         $response2 = $this->actingAs($user)
             ->post(route('mikrotik-devices.free-scan', [$site, $device]));
 
-        $response2->assertRedirect(route('sites.show', $site));
-        $response2->assertSessionHas('error', 'This MikroTik has already used its free scan. Subscribe to continue monitoring.');
+        $response2->assertRedirect(route('scan-results.show', ScanResult::latest('id')->first()));
+        $response2->assertSessionHas('success');
 
-        $this->assertDatabaseCount('scan_results', 1);
+        $this->assertDatabaseCount('scan_results', 2);
         $this->assertDatabaseCount('free_scan_attempts', 2);
     }
 
-    public function test_free_scan_fingerprint_blocks_new_account_bypass()
+    public function test_browser_scan_for_aps_bypasses_free_scan_fingerprint_limit()
     {
         [$firstUser, $firstAccount] = $this->createUserAndAccount();
         [$secondUser, $secondAccount] = $this->createUserAndAccount();
@@ -173,12 +172,110 @@ class MikrotikFreeScanTest extends TestCase
 
         $this->actingAs($secondUser)
             ->post(route('mikrotik-devices.free-scan', [$secondSite, $secondDevice]))
-            ->assertRedirect(route('sites.show', $secondSite))
-            ->assertSessionHas('error', 'This MikroTik has already used its free scan. Subscribe to continue monitoring.');
+            ->assertSessionHas('success');
 
-        $this->assertDatabaseCount('scan_results', 1);
+        $this->assertDatabaseCount('scan_results', 2);
         $this->assertDatabaseCount('mikrotik_fingerprints', 1);
         $this->assertDatabaseCount('free_scan_attempts', 2);
+    }
+
+    public function test_real_test_connection_process_failure_does_not_mark_gateway_offline()
+    {
+        config(['services.mikrotik.scanner_mode' => 'real']);
+
+        app()->bind(MikrotikScannerService::class, function () {
+            return new class(app(MikrotikScanParserService::class)) extends MikrotikScannerService {
+                public function testConnection(MikrotikDevice $device): array
+                {
+                    return [
+                        'success' => false,
+                        'error_code' => 'scanner_failed',
+                        'stage' => 'laravel_process',
+                        'safe_message' => 'MikroTik scanner failed.',
+                        'process_exit_code' => 1,
+                        'stdout_length' => 0,
+                        'stderr_length' => 42,
+                    ];
+                }
+            };
+        });
+
+        [$user, $account] = $this->createUserAndAccount();
+
+        $site = Site::create([
+            'account_id' => $account->id,
+            'name' => 'Site C',
+        ]);
+
+        $device = MikrotikDevice::create([
+            'account_id' => $account->id,
+            'site_id' => $site->id,
+            'name' => 'Process Failure Gateway',
+            'host' => '10.10.0.1',
+            'ssh_port' => 22,
+            'username' => 'macho_read',
+            'encrypted_password' => 'secret',
+            'connection_type' => 'ssh',
+            'status' => 'online',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('mikrotik-devices.test', [$site, $device]))
+            ->assertRedirect(route('sites.show', $site))
+            ->assertSessionHas('error', fn (string $message) => str_contains($message, 'App scanner process failed.')
+                && str_contains($message, 'gateway ID ' . $device->id)
+                && str_contains($message, 'scanner_failed / laravel_process / exit=1 / stdout=0 / stderr=42'));
+
+        $this->assertSame('online', $device->fresh()->status);
+    }
+
+    public function test_real_test_connection_network_failure_marks_gateway_offline()
+    {
+        config(['services.mikrotik.scanner_mode' => 'real']);
+
+        app()->bind(MikrotikScannerService::class, function () {
+            return new class(app(MikrotikScanParserService::class)) extends MikrotikScannerService {
+                public function testConnection(MikrotikDevice $device): array
+                {
+                    return [
+                        'success' => false,
+                        'error_code' => 'cannot_reach_host',
+                        'stage' => 'tcp_check',
+                        'safe_message' => 'Cannot reach host.',
+                        'process_exit_code' => 0,
+                        'stdout_length' => 160,
+                        'stderr_length' => 0,
+                    ];
+                }
+            };
+        });
+
+        [$user, $account] = $this->createUserAndAccount();
+
+        $site = Site::create([
+            'account_id' => $account->id,
+            'name' => 'Site D',
+        ]);
+
+        $device = MikrotikDevice::create([
+            'account_id' => $account->id,
+            'site_id' => $site->id,
+            'name' => 'Offline Gateway',
+            'host' => '10.10.0.2',
+            'ssh_port' => 22,
+            'username' => 'macho_read',
+            'encrypted_password' => 'secret',
+            'connection_type' => 'ssh',
+            'status' => 'online',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('mikrotik-devices.test', [$site, $device]))
+            ->assertRedirect(route('sites.show', $site))
+            ->assertSessionHas('error', fn (string $message) => str_contains($message, 'Cannot reach host.')
+                && str_contains($message, 'cannot_reach_host / tcp_check / exit=0 / stdout=160 / stderr=0'));
+
+        $this->assertSame('offline', $device->fresh()->status);
     }
 
     public function test_field_scan_command_saves_scan_after_free_scan_limit_is_used()

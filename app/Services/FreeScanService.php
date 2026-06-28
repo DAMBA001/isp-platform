@@ -42,6 +42,10 @@ class FreeScanService
                     'error_code' => $scanData['error_code'] ?? 'scanner_failed',
                     'stage' => $scanData['stage'] ?? 'scanner',
                     'technical_hint' => $scanData['technical_hint'] ?? null,
+                    'process_exit_code' => $scanData['process_exit_code'] ?? null,
+                    'stdout_length' => $scanData['stdout_length'] ?? null,
+                    'stderr_length' => $scanData['stderr_length'] ?? null,
+                    'safe_stderr_excerpt' => $scanData['safe_stderr_excerpt'] ?? null,
                 ];
             }
         }
@@ -225,9 +229,13 @@ class FreeScanService
 
             return [
                 'success' => true,
-                'message' => $mode === 'mock'
-                    ? 'Free scan completed successfully. Mock MikroTik data was saved.'
-                    : 'Free scan completed successfully. Real MikroTik read-only data was saved.',
+                'message' => $scanType === 'field_scan'
+                    ? ($mode === 'mock'
+                        ? 'AP scan completed successfully. Mock MikroTik data was saved.'
+                        : 'AP scan completed successfully. Real MikroTik read-only data was saved.')
+                    : ($mode === 'mock'
+                        ? 'Free scan completed successfully. Mock MikroTik data was saved.'
+                        : 'Free scan completed successfully. Real MikroTik read-only data was saved.'),
                 'scan_result_id' => $scanResult->id,
             ];
         });

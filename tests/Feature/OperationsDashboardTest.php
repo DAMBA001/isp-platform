@@ -129,11 +129,11 @@ class OperationsDashboardTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('mikrotik-devices.free-scan', [$site, $device]))
-            ->assertSessionHas('error');
+            ->assertSessionHas('success');
 
         $this->assertDatabaseHas('events', [
             'account_id' => $account->id,
-            'event_type' => 'free_scan_blocked',
+            'event_type' => 'ap_scan_completed',
         ]);
     }
 

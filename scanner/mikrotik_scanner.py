@@ -35,7 +35,7 @@ def run_command(ssh, command, timeout=15):
     return output.strip(), error.strip()
 
 
-def scan_mikrotik(host, port, username, password):
+def scan_mikrotik(host, port, username, password, mode="full"):
     started = time.time()
 
     result = {
@@ -47,6 +47,7 @@ def scan_mikrotik(host, port, username, password):
             "port": port,
             "username": username,
         },
+        "mode": mode,
         "raw": {},
         "summary": {
             "router_identity": None,
@@ -87,7 +88,11 @@ def scan_mikrotik(host, port, username, password):
 
         result["stage"] = "read_commands"
 
-        for key, command in READ_ONLY_COMMANDS.items():
+        commands = READ_ONLY_COMMANDS if mode == "full" else {
+            "identity": READ_ONLY_COMMANDS["identity"],
+        }
+
+        for key, command in commands.items():
             output, error = run_command(ssh, command)
 
             result["raw"][key] = {
@@ -150,6 +155,7 @@ def main():
     parser.add_argument("--port", required=True, type=int)
     parser.add_argument("--username", required=True)
     parser.add_argument("--password-stdin", action="store_true")
+    parser.add_argument("--mode", choices=["full", "probe"], default="full")
 
     args = parser.parse_args()
     password = sys.stdin.read().rstrip("\r\n") if args.password_stdin else None
@@ -167,6 +173,7 @@ def main():
         port=args.port,
         username=args.username,
         password=password,
+        mode=args.mode,
     )
 
     print(json.dumps(result))

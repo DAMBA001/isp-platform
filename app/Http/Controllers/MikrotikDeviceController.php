@@ -130,9 +130,13 @@ class MikrotikDeviceController extends Controller
                 ->with('success', 'MikroTik connection successful. Router responded to read-only scan.');
         }
 
-        $mikrotikDevice->update([
-            'status' => 'offline',
-        ]);
+        if ($this->shouldMarkGatewayOffline($result)) {
+            $mikrotikDevice->update([
+                'status' => 'offline',
+            ]);
+        }
+
+        $failureMessage = $this->connectionFailureMessage($mikrotikDevice, $result);
 
         $event = Event::log(
             $request->user()->account_id,
@@ -140,7 +144,7 @@ class MikrotikDeviceController extends Controller
             'mikrotik_test_failed',
             'warning',
             'MikroTik test failed',
-            $result['safe_message'] ?? $result['error'] ?? 'MikroTik connection failed.',
+            $failureMessage,
             $mikrotikDevice->id,
             'MikrotikDevice',
             $mikrotikDevice->id
@@ -150,7 +154,7 @@ class MikrotikDeviceController extends Controller
 
         return redirect()
             ->route('sites.show', $site)
-            ->with('error', $result['safe_message'] ?? $result['error'] ?? 'MikroTik connection failed.');
+            ->with('error', $failureMessage);
     }
 
     public function freeScan(Request $request, Site $site, MikrotikDevice $mikrotikDevice, FreeScanService $freeScanService, AlertService $alerts, RolePermissionService $permissions): RedirectResponse
@@ -159,7 +163,7 @@ class MikrotikDeviceController extends Controller
         $this->authorizeSite($request, $site);
         $this->authorizeDevice($site, $mikrotikDevice);
 
-        $result = $freeScanService->run($request, $mikrotikDevice);
+        $result = $freeScanService->runFieldTrial($request, $mikrotikDevice);
 
         if ($result['success'] ?? false) {
             return redirect()
@@ -261,6 +265,10 @@ class MikrotikDeviceController extends Controller
         $details = array_filter([
             $result['error_code'] ?? null,
             $result['stage'] ?? null,
+            isset($result['process_exit_code']) ? 'exit=' . $result['process_exit_code'] : null,
+            isset($result['stdout_length']) ? 'stdout=' . $result['stdout_length'] : null,
+            isset($result['stderr_length']) ? 'stderr=' . $result['stderr_length'] : null,
+            filled($result['safe_stderr_excerpt'] ?? null) ? 'stderr_excerpt=' . $result['safe_stderr_excerpt'] : null,
         ]);
 
         if ($details !== []) {
@@ -270,5 +278,56 @@ class MikrotikDeviceController extends Controller
         }
 
         return $message;
+    }
+
+    private function connectionFailureMessage(MikrotikDevice $device, array $result): string
+    {
+        $message = $this->isAppScannerProcessFailure($result)
+            ? 'App scanner process failed.'
+            : ($result['safe_message'] ?? $result['error'] ?? 'MikroTik connection failed.');
+
+        $details = array_filter([
+            $result['error_code'] ?? null,
+            $result['stage'] ?? null,
+            isset($result['process_exit_code']) ? 'exit=' . $result['process_exit_code'] : null,
+            isset($result['stdout_length']) ? 'stdout=' . $result['stdout_length'] : null,
+            isset($result['stderr_length']) ? 'stderr=' . $result['stderr_length'] : null,
+            filled($result['safe_stderr_excerpt'] ?? null) ? 'stderr_excerpt=' . $result['safe_stderr_excerpt'] : null,
+        ]);
+
+        if ($details === []) {
+            return "Test Connection failed for {$device->name} (gateway ID {$device->id}): {$message}";
+        }
+
+        return "Test Connection failed for {$device->name} (gateway ID {$device->id}): {$message} ["
+            . implode(' / ', $details)
+            . ']';
+    }
+
+    private function shouldMarkGatewayOffline(array $result): bool
+    {
+        return in_array($result['error_code'] ?? null, [
+            'cannot_reach_host',
+            'ssh_auth_failed',
+            'ssh_auth_or_connection_failed',
+            'ssh_connection_failed',
+            'ssh_timeout',
+        ], true);
+    }
+
+    private function isAppScannerProcessFailure(array $result): bool
+    {
+        if (in_array($result['stage'] ?? null, ['laravel_process', 'json_decode', 'import', 'arguments'], true)) {
+            return true;
+        }
+
+        return in_array($result['error_code'] ?? null, [
+            'scanner_failed',
+            'scanner_no_output',
+            'invalid_json',
+            'python_binary_invalid',
+            'scanner_script_missing',
+            'paramiko_missing',
+        ], true);
     }
 }
