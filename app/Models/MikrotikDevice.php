@@ -29,6 +29,15 @@ class MikrotikDevice extends Model
         'scan_interval_minutes',
         'last_scheduled_scan_at',
         'next_scheduled_scan_at',
+        'push_token_hash',
+        'push_token_last_rotated_at',
+        'last_push_seen_at',
+        'last_push_ip',
+        'push_enabled',
+    ];
+
+    protected $hidden = [
+        'push_token_hash',
     ];
 
     protected $casts = [
@@ -36,10 +45,13 @@ class MikrotikDevice extends Model
         // The database stores ciphertext. Your code sees plain text.
         'encrypted_password' => 'encrypted',
         'monitoring_enabled' => 'boolean',
+        'push_enabled' => 'boolean',
         'last_seen_at'       => 'datetime',
         'last_scan_at'       => 'datetime',
         'last_scheduled_scan_at' => 'datetime',
         'next_scheduled_scan_at' => 'datetime',
+        'push_token_last_rotated_at' => 'datetime',
+        'last_push_seen_at' => 'datetime',
     ];
 
     // ── RELATIONSHIPS ──────────────────────────────────────────
@@ -72,6 +84,16 @@ class MikrotikDevice extends Model
     public function deviceObservations(): HasMany
     {
         return $this->hasMany(DeviceObservation::class);
+    }
+
+    public function pushSnapshots(): HasMany
+    {
+        return $this->hasMany(MikrotikPushSnapshot::class);
+    }
+
+    public function latestPushSnapshot(): HasOne
+    {
+        return $this->hasOne(MikrotikPushSnapshot::class)->latestOfMany('received_at');
     }
 
     public function accessPoints(): HasMany

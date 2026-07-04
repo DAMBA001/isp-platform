@@ -190,6 +190,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/sites/{site}/mikrotik-devices/{mikrotikDevice}/monitoring', [MikrotikDeviceController::class, 'updateMonitoring'])
         ->name('mikrotik-devices.monitoring.update');
 
+    Route::patch('/sites/{site}/mikrotik-devices/{mikrotikDevice}/push-monitoring', [MikrotikDeviceController::class, 'updatePushMonitoring'])
+        ->name('mikrotik-devices.push-monitoring.update');
+
     Route::get('/scan-results/{scanResult}', [ScanResultController::class, 'show'])
         ->name('scan-results.show');
 

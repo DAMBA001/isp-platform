@@ -13,6 +13,8 @@ use App\Services\PlanLimitService;
 use App\Services\RolePermissionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MikrotikDeviceController extends Controller
@@ -241,6 +243,41 @@ class MikrotikDeviceController extends Controller
         $mikrotikDevice->save();
 
         return back()->with('success', 'Continuous monitoring settings updated.');
+    }
+
+    public function updatePushMonitoring(Request $request, Site $site, MikrotikDevice $mikrotikDevice, RolePermissionService $permissions): RedirectResponse
+    {
+        $permissions->ensureCanManageOperationalData($request->user());
+        $this->authorizeSite($request, $site);
+        $this->authorizeDevice($site, $mikrotikDevice);
+
+        $validated = $request->validate([
+            'push_action' => ['required', 'string', 'in:enable,rotate,disable'],
+        ]);
+
+        if ($validated['push_action'] === 'disable') {
+            $mikrotikDevice->update([
+                'push_enabled' => false,
+                'push_token_hash' => null,
+            ]);
+
+            return back()->with('success', 'Push snapshot monitoring disabled and token revoked.');
+        }
+
+        $token = 'macho_' . Str::random(64);
+
+        $mikrotikDevice->update([
+            'push_enabled' => true,
+            'push_token_hash' => Hash::make($token),
+            'push_token_last_rotated_at' => now(),
+        ]);
+
+        return back()
+            ->with('success', $validated['push_action'] === 'rotate'
+                ? 'Push token rotated. Copy the new token now; it will not be shown again.'
+                : 'Push snapshot monitoring enabled. Copy the token now; it will not be shown again.')
+            ->with('push_token_device_id', $mikrotikDevice->id)
+            ->with('push_token_once', $token);
     }
 
     private function authorizeSite(Request $request, Site $site): void

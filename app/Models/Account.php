@@ -81,6 +81,11 @@ class Account extends Model
         return $this->hasMany(DeviceObservation::class);
     }
 
+    public function mikrotikPushSnapshots(): HasMany
+    {
+        return $this->hasMany(MikrotikPushSnapshot::class);
+    }
+
     // ── HELPER METHODS ─────────────────────────────────────────
 
     /**

@@ -324,6 +324,148 @@
                 </div>
             </div>
 
+            @if ($site->mikrotikDevices->count() > 0)
+                <div id="push-snapshot-monitoring" class="macho-card overflow-hidden mt-6">
+                    <div class="p-6">
+                        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-900">Push Snapshot Monitoring</h3>
+                                <p class="text-sm text-gray-500">
+                                    A manually installed RouterOS script can POST read-only snapshots here every 5 to 15 minutes. MACHO APP stores the snapshot and updates historical device observations without changing router configuration.
+                                </p>
+                            </div>
+                            <span class="macho-badge border-cyan-200 bg-cyan-50 text-cyan-700">Read-only push</span>
+                        </div>
+
+                        <div class="space-y-5">
+                            @foreach ($site->mikrotikDevices as $device)
+                                @php
+                                    $tokenForThisDevice = session('push_token_device_id') === $device->id ? session('push_token_once') : null;
+                                    $endpointUrl = route('api.mikrotik.snapshots.store', $device);
+                                    $scriptToken = $tokenForThisDevice ?: '<PASTE_ONE_TIME_PUSH_TOKEN>';
+                                    $recentPushSnapshots = $device->pushSnapshots()->latest('received_at')->limit(5)->get();
+                                @endphp
+
+                                <div class="rounded-lg border border-slate-200 p-4">
+                                    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h4 class="font-bold text-slate-950">{{ $device->name }}</h4>
+                                                @if ($device->push_enabled)
+                                                    <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">Push enabled</span>
+                                                @else
+                                                    <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-semibold">Push disabled</span>
+                                                @endif
+                                            </div>
+                                            <p class="mt-1 text-xs text-slate-500">
+                                                Last push: {{ $device->last_push_seen_at?->diffForHumans() ?? 'Never' }} · Source IP: {{ $device->last_push_ip ?: 'Unknown' }}
+                                            </p>
+                                            <p class="mt-2 break-all rounded-md bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">
+                                                {{ $endpointUrl }}
+                                            </p>
+                                        </div>
+
+                                        @if ($canManageOperationalData)
+                                            <div class="flex flex-wrap gap-2">
+                                                <form method="POST" action="{{ route('mikrotik-devices.push-monitoring.update', [$site, $device]) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="push_action" value="enable">
+                                                    <button type="submit" class="px-3 py-2 bg-green-600 text-white rounded-md text-xs font-semibold hover:bg-green-700">
+                                                        Enable / Generate Token
+                                                    </button>
+                                                </form>
+
+                                                <form method="POST" action="{{ route('mikrotik-devices.push-monitoring.update', [$site, $device]) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="push_action" value="rotate">
+                                                    <button type="submit" class="px-3 py-2 bg-gray-900 text-white rounded-md text-xs font-semibold hover:bg-black">
+                                                        Rotate Token
+                                                    </button>
+                                                </form>
+
+                                                <form method="POST" action="{{ route('mikrotik-devices.push-monitoring.update', [$site, $device]) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="push_action" value="disable">
+                                                    <button type="submit" class="px-3 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-xs font-semibold hover:bg-gray-200">
+                                                        Disable
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    @if ($tokenForThisDevice)
+                                        <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                                            <p class="text-sm font-bold text-amber-900">Copy this token now. It is shown only once.</p>
+                                            <p class="mt-2 break-all rounded-md bg-white px-3 py-2 font-mono text-xs text-amber-950">{{ $tokenForThisDevice }}</p>
+                                        </div>
+                                    @endif
+
+                                    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+                                        <div>
+                                            <h5 class="text-sm font-bold text-slate-900">Manual RouterOS script skeleton</h5>
+                                            <p class="mt-1 text-xs text-slate-500">Copy and adapt manually on the MikroTik. This only gathers read-only system data and posts it to MACHO APP.</p>
+                                            <textarea readonly class="mt-2 h-64 w-full rounded-md border-slate-300 bg-slate-950 p-3 font-mono text-xs text-slate-100">:local endpoint "{{ $endpointUrl }}"
+:local token "{{ $scriptToken }}"
+:local identity [/system identity get name]
+:local version [/system resource get version]
+:local board [/system resource get board-name]
+:local uptime [/system resource get uptime]
+:local cpu [/system resource get cpu-load]
+:local freeMemory [/system resource get free-memory]
+:local totalMemory [/system resource get total-memory]
+
+:local payload ("{\"identity\":\"" . $identity . "\",\"routeros_version\":\"" . $version . "\",\"model\":\"" . $board . "\",\"uptime\":\"" . $uptime . "\",\"cpu_load\":" . $cpu . ",\"free_memory\":" . $freeMemory . ",\"total_memory\":" . $totalMemory . ",\"interfaces\":[],\"bridge_hosts\":[],\"arp_entries\":[],\"dhcp_leases\":[]}")
+
+/tool fetch url=$endpoint http-method=post http-header-field=("Authorization: Bearer " . $token . ",Content-Type: application/json") http-data=$payload output=none</textarea>
+
+                                            <h5 class="mt-4 text-sm font-bold text-slate-900">Optional manual scheduler example</h5>
+                                            <p class="mt-1 text-xs text-slate-500">Only add a scheduler if the operator approves it on the MikroTik. MACHO APP does not install this automatically.</p>
+                                            <textarea readonly class="mt-2 h-24 w-full rounded-md border-slate-300 bg-slate-50 p-3 font-mono text-xs text-slate-700">/system scheduler add name=macho-push-snapshot interval=10m on-event="/system script run macho-push-snapshot" comment="Manual MACHO APP read-only push snapshot"</textarea>
+                                        </div>
+
+                                        <div>
+                                            <h5 class="text-sm font-bold text-slate-900">Recent push snapshots</h5>
+                                            <p class="mt-1 text-xs text-slate-500">Raw snapshot history is stored for audit and device-observation updates. Tokens and passwords are never shown here.</p>
+
+                                            @if ($recentPushSnapshots->isEmpty())
+                                                <x-ui.empty-state title="No push snapshots yet" message="Generate a token, manually install the RouterOS script, then wait for the first snapshot POST." />
+                                            @else
+                                                <div class="mt-2 overflow-x-auto">
+                                                    <table class="min-w-full text-xs">
+                                                        <thead>
+                                                        <tr class="border-b">
+                                                            <th class="py-2 pr-3 text-left">Received</th>
+                                                            <th class="py-2 pr-3 text-left">Status</th>
+                                                            <th class="py-2 pr-3 text-left">Observed</th>
+                                                            <th class="py-2 pr-3 text-left">Source IP</th>
+                                                        </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                        @foreach ($recentPushSnapshots as $snapshot)
+                                                            <tr class="border-b">
+                                                                <td class="py-2 pr-3">{{ $snapshot->received_at?->diffForHumans() ?? 'Unknown' }}</td>
+                                                                <td class="py-2 pr-3">{{ ucfirst($snapshot->status) }}</td>
+                                                                <td class="py-2 pr-3">{{ $snapshot->observations_touched }}</td>
+                                                                <td class="py-2 pr-3">{{ $snapshot->source_ip ?: 'Unknown' }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <div class="macho-card overflow-hidden mt-6">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">

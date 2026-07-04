@@ -20,6 +20,7 @@ use App\Services\MonitoringService;
 use App\Services\DeviceObservationService;
 use App\Services\FreeScanService;
 use App\Services\MikrotikScanParserService;
+use App\Services\MikrotikPushSnapshotService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
@@ -278,6 +279,49 @@ Artisan::command('macho:ingest-observations {scanResult : Scan result ID}', func
 
     return 0;
 })->purpose('Ingest device observations from an existing scan result without running a MikroTik scan');
+
+Artisan::command('macho:push-snapshot-test {mikrotikDevice : MikroTik gateway ID}', function (MikrotikPushSnapshotService $snapshots) {
+    $device = MikrotikDevice::find((int) $this->argument('mikrotikDevice'));
+
+    if (! $device) {
+        $this->error('MikroTik gateway not found.');
+
+        return 1;
+    }
+
+    $snapshot = $snapshots->ingest($device, [
+        'identity' => $device->router_identity ?: $device->name,
+        'routeros_version' => $device->routeros_version ?: 'test',
+        'model' => $device->board_name ?: 'local-fake',
+        'uptime' => '1h',
+        'cpu_load' => 12,
+        'free_memory' => 12345678,
+        'total_memory' => 67108864,
+        'bridge_hosts' => [[
+            'mac_address' => '58:B4:BB:F1:70:9C',
+            'interface' => 'ether3',
+            'bridge' => 'hotspot-bridge',
+        ]],
+        'arp_entries' => [[
+            'mac_address' => '58:B4:BB:F1:70:9C',
+            'ip_address' => '10.10.255.254',
+            'interface' => 'hotspot-bridge',
+        ]],
+        'dhcp_leases' => [[
+            'mac_address' => '58:B4:BB:F1:70:9C',
+            'ip_address' => '10.10.255.254',
+            'hostname' => 'EW1200-F1709C',
+            'status' => 'bound',
+        ]],
+        'captured_at' => now()->toISOString(),
+    ], '127.0.0.1');
+
+    $this->info('Local fake push snapshot ingested.');
+    $this->line('snapshot_id: ' . $snapshot->id);
+    $this->line('observations_touched: ' . $snapshot->observations_touched);
+
+    return 0;
+})->purpose('Submit a local fake push snapshot to ingestion without contacting a MikroTik');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [
