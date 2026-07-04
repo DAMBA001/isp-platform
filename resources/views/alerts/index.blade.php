@@ -13,6 +13,8 @@
             'monitoring_scan_failed' => 'Monitoring scan failed',
             'plan_limit_blocked' => 'Plan limit reached',
             'ap_scan_completed' => 'Scan completed',
+            'network_fault_event' => 'Fault intelligence alert',
+            'network_fault_resolved' => 'Fault appears resolved',
         ];
     @endphp
 
@@ -192,7 +194,12 @@
                                         <td class="py-3">{{ $alert->created_at->diffForHumans() }}</td>
                                         <td class="py-3 text-right">
                                             <div class="macho-table-actions">
-                                                @if ($alert->related_type === 'FaultDetection' && $alert->related_id)
+                                                @if ($alert->related_type === 'NetworkFaultEvent' && $alert->site)
+                                                    <a href="{{ route('sites.show', $alert->site) }}#fault-alerts"
+                                                       class="macho-inline-link">
+                                                        View alert rule
+                                                    </a>
+                                                @elseif ($alert->related_type === 'FaultDetection' && $alert->related_id)
                                                     <a href="{{ route('faults.index') }}"
                                                        class="macho-inline-link">
                                                         View faults

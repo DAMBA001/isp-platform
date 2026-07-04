@@ -363,6 +363,7 @@ class NetworkFaultIntelligenceService
             'resolved_at' => null,
         ]));
         $event->save();
+        app(FaultAlertService::class)->evaluate($event);
 
         return $event;
     }
@@ -383,6 +384,7 @@ class NetworkFaultIntelligenceService
                         'resolved_at' => $detectedAt,
                         'last_detected_at' => $detectedAt,
                     ]);
+                    app(FaultAlertService::class)->evaluate($event->fresh());
                 }
             });
 
@@ -401,6 +403,7 @@ class NetworkFaultIntelligenceService
                         'resolved_at' => $detectedAt,
                         'last_detected_at' => $detectedAt,
                     ]);
+                    app(FaultAlertService::class)->evaluate($event->fresh());
                 }
             });
     }

@@ -62,4 +62,14 @@ class Site extends Model
     {
         return $this->hasMany(NetworkFaultEvent::class);
     }
+
+    public function faultNotificationRules(): HasMany
+    {
+        return $this->hasMany(FaultNotificationRule::class);
+    }
+
+    public function faultAlertDeliveries(): HasMany
+    {
+        return $this->hasMany(FaultAlertDelivery::class);
+    }
 }

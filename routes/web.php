@@ -133,6 +133,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/sites/{site}', [SiteController::class, 'show'])
         ->name('sites.show');
 
+    Route::patch('/sites/{site}/fault-notification-rule', [SiteController::class, 'updateFaultNotificationRule'])
+        ->name('sites.fault-notification-rule.update');
+
     Route::get('/access-points', [AccessPointController::class, 'index'])
         ->name('access-points.index');
 

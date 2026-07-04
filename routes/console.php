@@ -18,6 +18,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\MonitoringService;
 use App\Services\DeviceObservationService;
+use App\Services\FaultAlertService;
 use App\Services\FreeScanService;
 use App\Services\MikrotikScanParserService;
 use App\Services\MikrotikPullMonitoringService;
@@ -371,6 +372,41 @@ Artisan::command('macho:analyze-site-faults {site : Site ID} {--device= : Option
 
     return 0;
 })->purpose('Analyze latest stored site/gateway evidence for fault location intelligence without contacting a MikroTik');
+
+Artisan::command('macho:evaluate-fault-alerts {networkFaultEvent : Network fault event ID}', function (FaultAlertService $faultAlerts) {
+    $event = \App\Models\NetworkFaultEvent::find((int) $this->argument('networkFaultEvent'));
+
+    if (! $event) {
+        $this->error('Network fault event not found.');
+
+        return 1;
+    }
+
+    $deliveries = $faultAlerts->evaluate($event);
+
+    $this->info('Fault alert evaluation complete.');
+    $this->line('network_fault_event_id: ' . $event->id);
+    $this->line('deliveries_touched: ' . $deliveries->count());
+
+    foreach ($deliveries as $delivery) {
+        $this->line('delivery #' . $delivery->id . ': ' . $delivery->status . ' / ' . $delivery->channel . ' / ' . $delivery->title);
+    }
+
+    $this->warn('Stored-data alert evaluation only; no MikroTik gateway was contacted.');
+
+    return 0;
+})->purpose('Evaluate notification rules for one stored network fault event without contacting a MikroTik');
+
+Artisan::command('macho:process-fault-alerts', function (FaultAlertService $faultAlerts) {
+    $summary = $faultAlerts->processPending(fn (string $line) => $this->line($line));
+
+    $this->info('Fault alert processing complete.');
+    $this->line('pending_placeholders: ' . $summary['pending_placeholders']);
+    $this->line('processed_external_deliveries: ' . $summary['processed']);
+    $this->warn('External placeholder channels are not sent by this command.');
+
+    return 0;
+})->purpose('Review pending fault alert placeholder deliveries without sending external notifications');
 
 Artisan::command('macho:ingest-observations {scanResult : Scan result ID}', function (DeviceObservationService $observations) {
     $scanResult = ScanResult::with('detectedDevices')->find((int) $this->argument('scanResult'));

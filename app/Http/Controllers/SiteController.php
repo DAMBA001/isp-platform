@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Site;
 use App\Models\ScanResult;
+use App\Models\FaultAlertDelivery;
+use App\Models\FaultNotificationRule;
 use App\Models\NetworkFaultEvent;
+use App\Services\FaultAlertService;
 use App\Services\OnboardingService;
 use App\Services\PlanLimitService;
 use App\Services\RolePermissionService;
@@ -96,14 +99,65 @@ class SiteController extends Controller
             ->latest('last_detected_at')
             ->limit(8)
             ->get();
+        $faultAlertDeliveries = FaultAlertDelivery::where('account_id', $request->user()->account_id)
+            ->where('site_id', $site->id)
+            ->with(['networkFaultEvent.scanResult', 'faultNotificationRule'])
+            ->latest()
+            ->limit(10)
+            ->get();
+        $faultNotificationRule = FaultNotificationRule::where('account_id', $request->user()->account_id)
+            ->where('site_id', $site->id)
+            ->whereNull('mikrotik_device_id')
+            ->latest()
+            ->first();
 
         return view('sites.show', [
             'site' => $site,
             'siteSetupProgress' => $siteSetupProgress,
             'recentScans' => $recentScans,
             'networkFaultEvents' => $networkFaultEvents,
+            'faultAlertDeliveries' => $faultAlertDeliveries,
+            'faultNotificationRule' => $faultNotificationRule,
             'continuousMonitoringAllowed' => $planLimits->canUseContinuousMonitoring($request->user()->account),
         ]);
+    }
+
+    public function updateFaultNotificationRule(Request $request, Site $site, RolePermissionService $permissions): RedirectResponse
+    {
+        $this->authorizeSite($request, $site);
+        $permissions->ensureCanManageOperationalData($request->user());
+
+        $validated = $request->validate([
+            'enabled' => ['nullable', 'boolean'],
+            'min_severity' => ['required', 'in:' . implode(',', FaultAlertService::SEVERITIES)],
+            'cooldown_minutes' => ['required', 'integer', 'min:0', 'max:1440'],
+            'notify_resolved' => ['nullable', 'boolean'],
+            'channels' => ['nullable', 'array'],
+            'channels.*' => ['in:' . implode(',', FaultAlertService::CHANNELS)],
+            'scopes' => ['nullable', 'array'],
+            'scopes.*' => ['in:' . implode(',', FaultAlertService::SCOPES)],
+        ]);
+
+        FaultNotificationRule::updateOrCreate(
+            [
+                'account_id' => $request->user()->account_id,
+                'site_id' => $site->id,
+                'mikrotik_device_id' => null,
+            ],
+            [
+                'name' => 'Site fault alert rule',
+                'enabled' => (bool) ($validated['enabled'] ?? false),
+                'min_severity' => $validated['min_severity'],
+                'cooldown_minutes' => (int) $validated['cooldown_minutes'],
+                'notify_resolved' => (bool) ($validated['notify_resolved'] ?? false),
+                'channels_json' => array_values($validated['channels'] ?? ['in_app']),
+                'scopes_json' => array_values($validated['scopes'] ?? []),
+            ]
+        );
+
+        return redirect()
+            ->route('sites.show', $site)
+            ->with('success', 'Fault alert rule updated.');
     }
 
     private function authorizeSite(Request $request, Site $site): void

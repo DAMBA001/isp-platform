@@ -830,6 +830,182 @@
                 </div>
             </div>
 
+            @php
+                $faultAlertRuleEnabled = $faultNotificationRule?->enabled ?? true;
+                $faultAlertMinSeverity = $faultNotificationRule?->min_severity ?? 'medium';
+                $faultAlertCooldown = $faultNotificationRule?->cooldown_minutes ?? 30;
+                $faultAlertNotifyResolved = $faultNotificationRule?->notify_resolved ?? true;
+                $faultAlertChannels = $faultNotificationRule?->channels_json ?? ['in_app'];
+                $faultAlertScopes = $faultNotificationRule?->scopes_json ?? ['gateway', 'uplink', 'lan_port', 'downstream_chain', 'ap_or_cpe'];
+                $faultAlertChannelLabels = [
+                    'in_app' => 'In-app',
+                    'log' => 'Log',
+                    'email_placeholder' => 'Email placeholder',
+                    'sms_placeholder' => 'SMS placeholder',
+                    'webhook_placeholder' => 'Webhook placeholder',
+                ];
+                $faultAlertScopeLabels = [
+                    'gateway' => 'Gateway',
+                    'uplink' => 'Uplink',
+                    'lan_port' => 'LAN port',
+                    'downstream_chain' => 'Downstream chain',
+                    'ap_or_cpe' => 'AP/CPE',
+                    'client_churn' => 'Client churn',
+                    'unknown' => 'Unknown',
+                ];
+            @endphp
+
+            <div id="fault-alerts" class="macho-card overflow-hidden mt-6">
+                <div class="p-6">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900">Fault alerts</h3>
+                            <p class="text-sm text-gray-500">
+                                In-app alerts reuse the existing MACHO APP alert center. Email, SMS, and webhook channels are placeholders only and do not send externally yet.
+                            </p>
+                        </div>
+                        <span class="macho-badge border-slate-200 bg-slate-50 text-slate-600">{{ $faultAlertDeliveries->count() }} recent</span>
+                    </div>
+
+                    <div class="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+                        <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                            <div class="mb-3 flex items-center justify-between gap-3">
+                                <div>
+                                    <h4 class="font-bold text-slate-950">Notification rule</h4>
+                                    <p class="text-xs text-slate-500">Site default for NetworkFaultEvent alerts.</p>
+                                </div>
+                                <x-ui.status-badge :status="$faultAlertRuleEnabled ? 'active' : 'disabled'" />
+                            </div>
+
+                            @if ($canManageOperationalData)
+                                <form method="POST" action="{{ route('sites.fault-notification-rule.update', $site) }}" class="space-y-4">
+                                    @csrf
+                                    @method('PATCH')
+
+                                    <label class="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                                        <input type="checkbox" name="enabled" value="1" class="rounded border-slate-300" @checked($faultAlertRuleEnabled)>
+                                        Enable fault alerts
+                                    </label>
+
+                                    <div class="grid gap-3 sm:grid-cols-2">
+                                        <label class="block">
+                                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Minimum severity</span>
+                                            <select name="min_severity" class="w-full rounded-md border-slate-300 text-sm">
+                                                @foreach (['info' => 'Info', 'low' => 'Low', 'medium' => 'Medium', 'high' => 'High', 'critical' => 'Critical'] as $value => $label)
+                                                    <option value="{{ $value }}" @selected($faultAlertMinSeverity === $value)>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+
+                                        <label class="block">
+                                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Cooldown minutes</span>
+                                            <input type="number" name="cooldown_minutes" min="0" max="1440" value="{{ $faultAlertCooldown }}" class="w-full rounded-md border-slate-300 text-sm">
+                                        </label>
+                                    </div>
+
+                                    <label class="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                                        <input type="checkbox" name="notify_resolved" value="1" class="rounded border-slate-300" @checked($faultAlertNotifyResolved)>
+                                        Notify when fault appears resolved
+                                    </label>
+
+                                    <div>
+                                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Channels</p>
+                                        <div class="grid gap-2 sm:grid-cols-2">
+                                            @foreach ($faultAlertChannelLabels as $value => $label)
+                                                <label class="flex items-center gap-2 text-sm text-slate-700">
+                                                    <input type="checkbox" name="channels[]" value="{{ $value }}" class="rounded border-slate-300" @checked(in_array($value, $faultAlertChannels, true))>
+                                                    {{ $label }}
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Scopes</p>
+                                        <div class="grid gap-2 sm:grid-cols-2">
+                                            @foreach ($faultAlertScopeLabels as $value => $label)
+                                                <label class="flex items-center gap-2 text-sm text-slate-700">
+                                                    <input type="checkbox" name="scopes[]" value="{{ $value }}" class="rounded border-slate-300" @checked(in_array($value, $faultAlertScopes, true))>
+                                                    {{ $label }}
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
+
+                                    <button type="submit" class="macho-primary-action">
+                                        Save fault alert rule
+                                    </button>
+                                </form>
+                            @else
+                                <div class="space-y-2 text-sm text-slate-600">
+                                    <p>Minimum severity: <span class="font-semibold">{{ ucfirst($faultAlertMinSeverity) }}</span></p>
+                                    <p>Cooldown: <span class="font-semibold">{{ $faultAlertCooldown }} minutes</span></p>
+                                    <p>Notify resolved: <span class="font-semibold">{{ $faultAlertNotifyResolved ? 'Yes' : 'No' }}</span></p>
+                                    <p>Channels: <span class="font-semibold">{{ collect($faultAlertChannels)->map(fn ($channel) => $faultAlertChannelLabels[$channel] ?? $channel)->join(', ') }}</span></p>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div>
+                            <h4 class="font-bold text-slate-950">Alert history</h4>
+                            <p class="mt-1 text-xs text-slate-500">Sent, suppressed, failed, and placeholder deliveries for this site.</p>
+
+                            @if ($faultAlertDeliveries->isEmpty())
+                                <x-ui.empty-state title="No fault alert deliveries yet" message="Fault intelligence events that match the rule will appear here after evaluation." />
+                            @else
+                                <div class="macho-table mt-3">
+                                    <table class="min-w-full text-xs">
+                                        <thead>
+                                        <tr class="border-b">
+                                            <th class="py-2 pr-3 text-left">Status</th>
+                                            <th class="py-2 pr-3 text-left">Severity</th>
+                                            <th class="py-2 pr-3 text-left">Fault</th>
+                                            <th class="py-2 pr-3 text-left">Channel</th>
+                                            <th class="py-2 pr-3 text-left">Recipient</th>
+                                            <th class="py-2 pr-3 text-left">Sent / Suppressed / Failed</th>
+                                            <th class="py-2 pr-3 text-left">Reason</th>
+                                            <th class="py-2 pr-3 text-right">Source</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        @foreach ($faultAlertDeliveries as $delivery)
+                                            <tr class="border-b align-top">
+                                                <td class="py-2 pr-3"><x-ui.status-badge :status="$delivery->status" /></td>
+                                                <td class="py-2 pr-3"><x-ui.severity-badge :severity="$delivery->severity" /></td>
+                                                <td class="py-2 pr-3 max-w-48">
+                                                    <p class="font-semibold">{{ $delivery->title }}</p>
+                                                    <p class="mt-1 text-slate-500">{{ ucfirst(str_replace('_', ' ', $delivery->delivery_type)) }}</p>
+                                                </td>
+                                                <td class="py-2 pr-3">{{ $faultAlertChannelLabels[$delivery->channel] ?? $delivery->channel }}</td>
+                                                <td class="py-2 pr-3">{{ $delivery->recipient ?: 'N/A' }}</td>
+                                                <td class="py-2 pr-3 text-slate-600">
+                                                    {{ $delivery->sent_at?->diffForHumans() ?? $delivery->failed_at?->diffForHumans() ?? $delivery->created_at?->diffForHumans() ?? 'Unknown' }}
+                                                </td>
+                                                <td class="py-2 pr-3">{{ $delivery->suppression_reason ?: $delivery->error_message ?: 'N/A' }}</td>
+                                                <td class="py-2 pr-3 text-right">
+                                                    @if ($delivery->networkFaultEvent?->scanResult)
+                                                        <a href="{{ route('scan-results.show', $delivery->networkFaultEvent->scanResult) }}" class="font-semibold text-indigo-600 hover:text-indigo-800">
+                                                            Scan #{{ $delivery->networkFaultEvent->scanResult->id }}
+                                                        </a>
+                                                    @elseif ($delivery->networkFaultEvent)
+                                                        <a href="#fault-location-intelligence" class="font-semibold text-indigo-600 hover:text-indigo-800">
+                                                            Fault #{{ $delivery->networkFaultEvent->id }}
+                                                        </a>
+                                                    @else
+                                                        N/A
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden mt-6 border border-gray-100">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">
