@@ -25,6 +25,11 @@ class FreeScanService
         return $this->runScan($request, $device, false, 'field_scan');
     }
 
+    public function runScheduledPull(Request $request, MikrotikDevice $device): array
+    {
+        return $this->runScan($request, $device, false, 'scheduled_pull');
+    }
+
     private function runScan(Request $request, MikrotikDevice $device, bool $enforceFreeScanLimit, string $scanType): array
     {
         $mode = config('services.mikrotik.scanner_mode', 'mock');

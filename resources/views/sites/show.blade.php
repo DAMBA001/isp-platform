@@ -325,6 +325,173 @@
             </div>
 
             @if ($site->mikrotikDevices->count() > 0)
+                <div id="scheduled-pull-monitoring" class="macho-card overflow-hidden mt-6">
+                    <div class="p-6">
+                        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-900">Scheduled Pull Monitoring</h3>
+                                <p class="text-sm text-gray-500">
+                                    Scheduled pull monitoring uses the existing read-only scanner only when the app server can reach the gateway.
+                                    If the router is behind NAT or a private LAN, Push Snapshot Monitoring is better for constant history.
+                                    Viewing this page does not contact the router.
+                                </p>
+                            </div>
+                            <span class="macho-badge border-slate-200 bg-slate-50 text-slate-700">Read-only pull</span>
+                        </div>
+
+                        <div class="space-y-5">
+                            @foreach ($site->mikrotikDevices as $device)
+                                @php
+                                    $latestPullScan = $device->scanResults()->where('scan_type', 'scheduled_pull')->latest()->first();
+                                    $recentPullRuns = $device->pullMonitoringRuns()->with('scanResult')->latest('started_at')->limit(5)->get();
+                                @endphp
+
+                                <div class="rounded-lg border border-slate-200 p-4">
+                                    <div class="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <h4 class="font-bold text-slate-950">{{ $device->name }}</h4>
+                                                @if ($device->pull_monitoring_enabled)
+                                                    <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">Pull enabled</span>
+                                                @else
+                                                    <span class="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-semibold">Pull disabled</span>
+                                                @endif
+                                                <span class="text-xs text-slate-500">Every {{ $device->pull_monitoring_interval_minutes ?? 60 }} minutes</span>
+                                            </div>
+                                            <p class="mt-1 text-xs text-slate-500">
+                                                Last run: {{ $device->pull_monitoring_last_run_at?->diffForHumans() ?? 'Never' }} ·
+                                                Next run: {{ $device->pull_monitoring_next_run_at?->diffForHumans() ?? 'Not scheduled' }} ·
+                                                Last status: {{ $device->pull_monitoring_last_status ? ucfirst($device->pull_monitoring_last_status) : 'None' }} ·
+                                                Consecutive failures: {{ $device->pull_monitoring_consecutive_failures ?? 0 }}
+                                            </p>
+                                            @if ($device->pull_monitoring_last_error)
+                                                <p class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                                                    {{ $device->pull_monitoring_last_error }}
+                                                </p>
+                                            @endif
+                                            @if ($latestPullScan)
+                                                <a href="{{ route('scan-results.show', $latestPullScan) }}" class="mt-2 inline-flex text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                                                    Latest scheduled pull scan #{{ $latestPullScan->id }}
+                                                </a>
+                                            @endif
+                                        </div>
+
+                                        @if ($canManageOperationalData)
+                                            <div class="flex flex-wrap gap-2">
+                                                <form method="POST" action="{{ route('mikrotik-devices.pull-monitoring.update', [$site, $device]) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="pull_action" value="enable">
+                                                    <input type="hidden" name="pull_monitoring_interval_minutes" value="{{ $device->pull_monitoring_interval_minutes ?? 60 }}">
+                                                    <button type="submit" class="px-3 py-2 bg-green-600 text-white rounded-md text-xs font-semibold hover:bg-green-700">
+                                                        Enable scheduled pull
+                                                    </button>
+                                                </form>
+
+                                                <form method="POST" action="{{ route('mikrotik-devices.pull-monitoring.update', [$site, $device]) }}" class="flex gap-2">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="pull_action" value="update_interval">
+                                                    <select name="pull_monitoring_interval_minutes" class="border-gray-300 rounded-md text-xs">
+                                                        @foreach ([15 => '15 min', 30 => '30 min', 60 => '60 min', 360 => '6 hours', 1440 => '24 hours'] as $minutes => $label)
+                                                            <option value="{{ $minutes }}" @selected((int) ($device->pull_monitoring_interval_minutes ?? 60) === $minutes)>
+                                                                {{ $label }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+                                                    <button type="submit" class="px-3 py-2 bg-gray-900 text-white rounded-md text-xs font-semibold hover:bg-black">
+                                                        Update
+                                                    </button>
+                                                </form>
+
+                                                <form method="POST" action="{{ route('mikrotik-devices.pull-monitoring.update', [$site, $device]) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="pull_action" value="disable">
+                                                    <button type="submit" class="px-3 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-md text-xs font-semibold hover:bg-gray-200">
+                                                        Disable scheduled pull
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                                        <h5 class="text-sm font-bold text-slate-900">Safe dry-run test</h5>
+                                        <p class="mt-1 text-sm text-slate-500">
+                                            Dry-run checks what would happen without contacting the MikroTik router.
+                                        </p>
+                                        <div class="mt-3 grid gap-3 lg:grid-cols-2">
+                                            <label class="block">
+                                                <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Scheduled batch dry run</span>
+                                                <input
+                                                    type="text"
+                                                    readonly
+                                                    value="php artisan macho:run-pull-monitoring --limit=10 --dry-run"
+                                                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-800"
+                                                >
+                                            </label>
+                                            <label class="block">
+                                                <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">This gateway dry run</span>
+                                                <input
+                                                    type="text"
+                                                    readonly
+                                                    value="php artisan macho:pull-monitor-device {{ $device->id }} --dry-run"
+                                                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-800"
+                                                >
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-4">
+                                        <h5 class="text-sm font-bold text-slate-900">Scheduled pull monitoring runs</h5>
+                                        @if ($recentPullRuns->isEmpty())
+                                            <x-ui.empty-state title="No pull runs yet" message="Enable scheduled pull monitoring, then run the scheduler or dry-run command when you are ready." />
+                                        @else
+                                            <div class="mt-2 overflow-x-auto">
+                                                <table class="min-w-full text-xs">
+                                                    <thead>
+                                                    <tr class="border-b">
+                                                        <th class="py-2 pr-3 text-left">Time</th>
+                                                        <th class="py-2 pr-3 text-left">Status</th>
+                                                        <th class="py-2 pr-3 text-left">Duration</th>
+                                                        <th class="py-2 pr-3 text-left">Devices</th>
+                                                        <th class="py-2 pr-3 text-left">AP Candidates</th>
+                                                        <th class="py-2 pr-3 text-left">Error</th>
+                                                        <th class="py-2 pr-3 text-left">Scan</th>
+                                                    </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                    @foreach ($recentPullRuns as $run)
+                                                        <tr class="border-b">
+                                                            <td class="py-2 pr-3">{{ $run->started_at?->diffForHumans() ?? 'Unknown' }}</td>
+                                                            <td class="py-2 pr-3">{{ ucfirst($run->status) }}</td>
+                                                            <td class="py-2 pr-3">{{ $run->duration_ms !== null ? $run->duration_ms . ' ms' : 'N/A' }}</td>
+                                                            <td class="py-2 pr-3">{{ $run->detected_device_count ?? 'N/A' }}</td>
+                                                            <td class="py-2 pr-3">{{ $run->ap_candidate_count ?? 'N/A' }}</td>
+                                                            <td class="py-2 pr-3">{{ $run->error_message ? \Illuminate\Support\Str::limit($run->error_message, 80) : 'None' }}</td>
+                                                            <td class="py-2 pr-3">
+                                                                @if ($run->scanResult)
+                                                                    <a href="{{ route('scan-results.show', $run->scanResult) }}" class="font-semibold text-indigo-600 hover:text-indigo-800">Open</a>
+                                                                @else
+                                                                    N/A
+                                                                @endif
+                                                            </td>
+                                                        </tr>
+                                                    @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($site->mikrotikDevices->count() > 0)
                 <div id="push-snapshot-monitoring" class="macho-card overflow-hidden mt-6">
                     <div class="p-6">
                         <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

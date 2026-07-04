@@ -34,6 +34,13 @@ class MikrotikDevice extends Model
         'last_push_seen_at',
         'last_push_ip',
         'push_enabled',
+        'pull_monitoring_enabled',
+        'pull_monitoring_interval_minutes',
+        'pull_monitoring_last_run_at',
+        'pull_monitoring_next_run_at',
+        'pull_monitoring_last_status',
+        'pull_monitoring_last_error',
+        'pull_monitoring_consecutive_failures',
     ];
 
     protected $hidden = [
@@ -46,12 +53,15 @@ class MikrotikDevice extends Model
         'encrypted_password' => 'encrypted',
         'monitoring_enabled' => 'boolean',
         'push_enabled' => 'boolean',
+        'pull_monitoring_enabled' => 'boolean',
         'last_seen_at'       => 'datetime',
         'last_scan_at'       => 'datetime',
         'last_scheduled_scan_at' => 'datetime',
         'next_scheduled_scan_at' => 'datetime',
         'push_token_last_rotated_at' => 'datetime',
         'last_push_seen_at' => 'datetime',
+        'pull_monitoring_last_run_at' => 'datetime',
+        'pull_monitoring_next_run_at' => 'datetime',
     ];
 
     // ── RELATIONSHIPS ──────────────────────────────────────────
@@ -94,6 +104,16 @@ class MikrotikDevice extends Model
     public function latestPushSnapshot(): HasOne
     {
         return $this->hasOne(MikrotikPushSnapshot::class)->latestOfMany('received_at');
+    }
+
+    public function pullMonitoringRuns(): HasMany
+    {
+        return $this->hasMany(MikrotikPullMonitoringRun::class);
+    }
+
+    public function latestPullMonitoringRun(): HasOne
+    {
+        return $this->hasOne(MikrotikPullMonitoringRun::class)->latestOfMany('started_at');
     }
 
     public function accessPoints(): HasMany

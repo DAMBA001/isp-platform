@@ -8,6 +8,7 @@ use App\Models\Site;
 use App\Services\FreeScanService;
 use App\Services\AlertService;
 use App\Services\MikrotikScannerService;
+use App\Services\MikrotikPullMonitoringService;
 use App\Services\MonitoringService;
 use App\Services\PlanLimitService;
 use App\Services\RolePermissionService;
@@ -278,6 +279,53 @@ class MikrotikDeviceController extends Controller
                 : 'Push snapshot monitoring enabled. Copy the token now; it will not be shown again.')
             ->with('push_token_device_id', $mikrotikDevice->id)
             ->with('push_token_once', $token);
+    }
+
+    public function updatePullMonitoring(
+        Request $request,
+        Site $site,
+        MikrotikDevice $mikrotikDevice,
+        MikrotikPullMonitoringService $pullMonitoring,
+        RolePermissionService $permissions
+    ): RedirectResponse {
+        $permissions->ensureCanManageOperationalData($request->user());
+        $this->authorizeSite($request, $site);
+        $this->authorizeDevice($site, $mikrotikDevice);
+
+        $validated = $request->validate([
+            'pull_action' => ['required', 'string', 'in:enable,disable,update_interval'],
+            'pull_monitoring_interval_minutes' => ['nullable', 'integer', 'in:' . implode(',', MikrotikPullMonitoringService::ALLOWED_INTERVALS)],
+        ]);
+
+        if ($validated['pull_action'] === 'disable') {
+            $mikrotikDevice->update([
+                'pull_monitoring_enabled' => false,
+                'pull_monitoring_next_run_at' => null,
+                'pull_monitoring_last_status' => 'disabled',
+            ]);
+
+            return back()->with('success', 'Scheduled pull monitoring disabled for this MikroTik.');
+        }
+
+        $interval = (int) ($validated['pull_monitoring_interval_minutes']
+            ?? $mikrotikDevice->pull_monitoring_interval_minutes
+            ?: 60);
+
+        $mikrotikDevice->fill([
+            'pull_monitoring_interval_minutes' => $interval,
+        ]);
+
+        if ($validated['pull_action'] === 'enable') {
+            $mikrotikDevice->pull_monitoring_enabled = true;
+            $mikrotikDevice->pull_monitoring_next_run_at = now();
+            $mikrotikDevice->pull_monitoring_last_status = 'enabled';
+        } else {
+            $mikrotikDevice->pull_monitoring_next_run_at = $pullMonitoring->nextRunAt($mikrotikDevice);
+        }
+
+        $mikrotikDevice->save();
+
+        return back()->with('success', 'Scheduled pull monitoring settings updated.');
     }
 
     private function authorizeSite(Request $request, Site $site): void

@@ -20,6 +20,7 @@ use App\Services\MonitoringService;
 use App\Services\DeviceObservationService;
 use App\Services\FreeScanService;
 use App\Services\MikrotikScanParserService;
+use App\Services\MikrotikPullMonitoringService;
 use App\Services\MikrotikPushSnapshotService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
@@ -44,6 +45,56 @@ Artisan::command('macho:run-monitoring-scans', function (MonitoringService $moni
         . ', skipped: ' . $summary['skipped'] . '.'
     );
 })->purpose('Run due MACHO APP continuous monitoring scans');
+
+Artisan::command('macho:run-pull-monitoring {--limit=10 : Maximum due gateways to process} {--device= : Only process one gateway ID} {--dry-run : Show due gateways without scanning}', function (MikrotikPullMonitoringService $pullMonitoring) {
+    $limit = max(1, (int) $this->option('limit'));
+    $deviceId = filled($this->option('device')) ? (int) $this->option('device') : null;
+    $dryRun = (bool) $this->option('dry-run');
+
+    $summary = $pullMonitoring->runDue(
+        limit: $limit,
+        deviceId: $deviceId,
+        dryRun: $dryRun,
+        line: fn (string $line) => $this->line($line)
+    );
+
+    $this->info(
+        'Scheduled pull monitoring complete. Succeeded: ' . $summary['succeeded']
+        . ', failed: ' . $summary['failed']
+        . ', skipped: ' . $summary['skipped']
+        . ', dry-run: ' . $summary['dry_run'] . '.'
+    );
+
+    if ($dryRun) {
+        $this->warn('Dry run did not contact any MikroTik gateway or save scan results.');
+    }
+
+    return 0;
+})->purpose('Run due scheduled pull monitors using the existing read-only scanner path');
+
+Artisan::command('macho:pull-monitor-device {mikrotikDevice : MikroTik gateway ID} {--dry-run : Show what would run without scanning}', function (MikrotikPullMonitoringService $pullMonitoring) {
+    $device = MikrotikDevice::find((int) $this->argument('mikrotikDevice'));
+
+    if (! $device) {
+        $this->error('MikroTik gateway not found.');
+
+        return 1;
+    }
+
+    $result = $pullMonitoring->runDevice($device, (bool) $this->option('dry-run'));
+
+    $this->line($device->name . ': ' . $result['message']);
+
+    if (($result['scan_result_id'] ?? null) !== null) {
+        $this->line('scan_result_id: ' . $result['scan_result_id']);
+    }
+
+    if (($result['run_id'] ?? null) !== null) {
+        $this->line('pull_monitoring_run_id: ' . $result['run_id']);
+    }
+
+    return $result['status'] === 'failed' ? 1 : 0;
+})->purpose('Run scheduled pull monitoring for one gateway using the read-only scanner path');
 
 Artisan::command('macho:scanner-check', function (ScannerReadinessService $readiness) {
     $checks = $readiness->checks();
@@ -375,6 +426,9 @@ Artisan::command('macho:reset-demo {--force : Allow reset in production}', funct
         'detected_devices' => DetectedDevice::where('account_id', $accountId)->orWhereIn('scan_result_id', $scanIds)->delete(),
         'gateway_health' => GatewayHealth::where('account_id', $accountId)->orWhereIn('scan_result_id', $scanIds)->delete(),
         'free_scan_attempts' => FreeScanAttempt::where('account_id', $accountId)->delete(),
+        'mikrotik_pull_monitoring_runs' => class_exists(\App\Models\MikrotikPullMonitoringRun::class)
+            ? \App\Models\MikrotikPullMonitoringRun::where('account_id', $accountId)->delete()
+            : 0,
         'scan_results' => ScanResult::where('account_id', $accountId)->delete(),
         'access_points' => AccessPoint::where('account_id', $accountId)->delete(),
         'mikrotik_fingerprints' => MikrotikFingerprint::whereIn('id', $fingerprintIds)->delete(),
@@ -501,3 +555,4 @@ Artisan::command('macho:check', function () {
 })->purpose('Check MACHO APP deployment readiness');
 
 Schedule::command('macho:run-monitoring-scans')->everyMinute();
+Schedule::command('macho:run-pull-monitoring --limit=10')->everyFiveMinutes();

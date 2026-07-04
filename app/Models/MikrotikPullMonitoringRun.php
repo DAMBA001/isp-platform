@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class MikrotikPullMonitoringRun extends Model
+{
+    protected $fillable = [
+        'account_id',
+        'site_id',
+        'mikrotik_device_id',
+        'scan_result_id',
+        'status',
+        'started_at',
+        'finished_at',
+        'duration_ms',
+        'error_code',
+        'error_message',
+        'scanner_mode',
+        'detected_device_count',
+        'ap_candidate_count',
+        'gateway_health_status',
+    ];
+
+    protected $casts = [
+        'started_at' => 'datetime',
+        'finished_at' => 'datetime',
+    ];
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function site(): BelongsTo
+    {
+        return $this->belongsTo(Site::class);
+    }
+
+    public function mikrotikDevice(): BelongsTo
+    {
+        return $this->belongsTo(MikrotikDevice::class);
+    }
+
+    public function scanResult(): BelongsTo
+    {
+        return $this->belongsTo(ScanResult::class);
+    }
+}
