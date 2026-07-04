@@ -57,4 +57,9 @@ class Site extends Model
     {
         return $this->hasMany(MikrotikPullMonitoringRun::class);
     }
+
+    public function networkFaultEvents(): HasMany
+    {
+        return $this->hasMany(NetworkFaultEvent::class);
+    }
 }

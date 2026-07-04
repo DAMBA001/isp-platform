@@ -215,6 +215,62 @@
                 <div class="p-6">
                     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
+                            <h3 class="text-lg font-bold text-gray-900">Fault location intelligence</h3>
+                            <p class="text-sm text-gray-500">
+                                Stored-data insight from historical observations and this scan. These are conservative hints for what to check first, not automatic alerts.
+                            </p>
+                        </div>
+                        <span class="macho-badge border-slate-200 bg-slate-50 text-slate-600">{{ $networkFaultEvents->count() }} insight{{ $networkFaultEvents->count() === 1 ? '' : 's' }}</span>
+                    </div>
+
+                    @if ($networkFaultEvents->isEmpty())
+                        <x-ui.empty-state title="No fault intelligence for this scan" message="No stable infrastructure disappearance pattern was found in stored evidence for this scan." />
+                    @else
+                        <div class="macho-table">
+                            <table class="min-w-full text-sm">
+                                <thead>
+                                <tr class="border-b">
+                                    <th class="text-left py-3">Severity</th>
+                                    <th class="text-left py-3">Scope</th>
+                                    <th class="text-left py-3">Interface</th>
+                                    <th class="text-left py-3">Suspected Device</th>
+                                    <th class="text-left py-3">Affected</th>
+                                    <th class="text-left py-3">Summary</th>
+                                    <th class="text-left py-3">Recommendation</th>
+                                    <th class="text-left py-3">First</th>
+                                    <th class="text-left py-3">Last</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                @foreach ($networkFaultEvents as $event)
+                                    <tr class="border-b align-top">
+                                        <td class="py-3"><x-ui.severity-badge :severity="$event->severity" /></td>
+                                        <td class="py-3">{{ ucfirst(str_replace('_', ' ', $event->suspected_scope ?? 'unknown')) }}</td>
+                                        <td class="py-3">{{ $event->suspected_interface ?: 'N/A' }}</td>
+                                        <td class="py-3">
+                                            <p class="font-semibold">{{ $event->suspected_device_hostname ?: 'N/A' }}</p>
+                                            @if ($event->suspected_device_mac)
+                                                <p class="macho-id mt-1 text-xs">{{ $event->suspected_device_mac }}</p>
+                                            @endif
+                                        </td>
+                                        <td class="py-3">{{ $event->affected_observation_count }}</td>
+                                        <td class="py-3 max-w-xs">{{ $event->summary }}</td>
+                                        <td class="py-3 max-w-xs">{{ $event->recommendation }}</td>
+                                        <td class="py-3 text-slate-600">{{ $event->first_detected_at?->diffForHumans() ?? 'Unknown' }}</td>
+                                        <td class="py-3 text-slate-600">{{ $event->last_detected_at?->diffForHumans() ?? 'Unknown' }}</td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <div class="macho-card overflow-hidden mb-6">
+                <div class="p-6">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
                             <h3 class="text-lg font-bold text-gray-900">Historical device observations</h3>
                             <p class="text-sm text-gray-500">
                                 Repeated sightings from saved scan results help identify stable infrastructure over time. These observations are evidence only and still require field verification.

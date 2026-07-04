@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ScanResult;
 use App\Models\DeviceObservation;
+use App\Models\NetworkFaultEvent;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -41,6 +42,12 @@ class ScanResultController extends Controller
             ->orderByDesc('last_seen_at')
             ->limit(30)
             ->get();
+        $networkFaultEvents = NetworkFaultEvent::query()
+            ->where('account_id', $scanResult->account_id)
+            ->where('scan_result_id', $scanResult->id)
+            ->with(['mikrotikDevice', 'scanResult'])
+            ->latest('last_detected_at')
+            ->get();
 
         return view('scan-results.show', [
             'scanResult' => $scanResult,
@@ -64,6 +71,7 @@ class ScanResultController extends Controller
             ],
             'rawDeviceEvidence' => $rawDeviceEvidence,
             'deviceObservations' => $deviceObservations,
+            'networkFaultEvents' => $networkFaultEvents,
             'faultDetections' => $scanResult->faultDetections,
         ]);
     }

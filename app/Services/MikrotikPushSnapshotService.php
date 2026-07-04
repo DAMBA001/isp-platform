@@ -56,6 +56,8 @@ class MikrotikPushSnapshotService
                 'status' => 'online',
             ]);
 
+            app(NetworkFaultIntelligenceService::class)->analyzePushSnapshot($snapshot);
+
             return $snapshot->refresh();
         });
     }

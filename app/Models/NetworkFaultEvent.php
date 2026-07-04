@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class NetworkFaultEvent extends Model
+{
+    protected $fillable = [
+        'account_id',
+        'site_id',
+        'mikrotik_device_id',
+        'scan_result_id',
+        'mikrotik_push_snapshot_id',
+        'mikrotik_pull_monitoring_run_id',
+        'source_type',
+        'source_id',
+        'status',
+        'severity',
+        'fault_type',
+        'suspected_scope',
+        'suspected_interface',
+        'suspected_device_mac',
+        'suspected_device_hostname',
+        'title',
+        'summary',
+        'recommendation',
+        'evidence_json',
+        'affected_observation_count',
+        'affected_high_confidence_count',
+        'affected_medium_confidence_count',
+        'first_detected_at',
+        'last_detected_at',
+        'resolved_at',
+    ];
+
+    protected $casts = [
+        'evidence_json' => 'array',
+        'first_detected_at' => 'datetime',
+        'last_detected_at' => 'datetime',
+        'resolved_at' => 'datetime',
+    ];
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function site(): BelongsTo
+    {
+        return $this->belongsTo(Site::class);
+    }
+
+    public function mikrotikDevice(): BelongsTo
+    {
+        return $this->belongsTo(MikrotikDevice::class);
+    }
+
+    public function scanResult(): BelongsTo
+    {
+        return $this->belongsTo(ScanResult::class);
+    }
+
+    public function mikrotikPushSnapshot(): BelongsTo
+    {
+        return $this->belongsTo(MikrotikPushSnapshot::class);
+    }
+
+    public function mikrotikPullMonitoringRun(): BelongsTo
+    {
+        return $this->belongsTo(MikrotikPullMonitoringRun::class);
+    }
+}

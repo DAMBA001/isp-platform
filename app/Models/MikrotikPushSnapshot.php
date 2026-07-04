@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MikrotikPushSnapshot extends Model
 {
@@ -47,5 +48,10 @@ class MikrotikPushSnapshot extends Model
     public function mikrotikDevice(): BelongsTo
     {
         return $this->belongsTo(MikrotikDevice::class);
+    }
+
+    public function networkFaultEvents(): HasMany
+    {
+        return $this->hasMany(NetworkFaultEvent::class);
     }
 }

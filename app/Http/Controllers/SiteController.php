@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Site;
 use App\Models\ScanResult;
+use App\Models\NetworkFaultEvent;
 use App\Services\OnboardingService;
 use App\Services\PlanLimitService;
 use App\Services\RolePermissionService;
@@ -88,10 +89,19 @@ class SiteController extends Controller
             ->limit(5)
             ->get();
 
+        $networkFaultEvents = NetworkFaultEvent::where('account_id', $request->user()->account_id)
+            ->where('site_id', $site->id)
+            ->with(['mikrotikDevice', 'scanResult'])
+            ->where('status', 'open')
+            ->latest('last_detected_at')
+            ->limit(8)
+            ->get();
+
         return view('sites.show', [
             'site' => $site,
             'siteSetupProgress' => $siteSetupProgress,
             'recentScans' => $recentScans,
+            'networkFaultEvents' => $networkFaultEvents,
             'continuousMonitoringAllowed' => $planLimits->canUseContinuousMonitoring($request->user()->account),
         ]);
     }

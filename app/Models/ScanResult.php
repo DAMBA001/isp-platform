@@ -63,6 +63,11 @@ class ScanResult extends Model
         return $this->hasMany(FaultDetection::class);
     }
 
+    public function networkFaultEvents(): HasMany
+    {
+        return $this->hasMany(NetworkFaultEvent::class);
+    }
+
     // ── HELPERS ────────────────────────────────────────────────
 
     public function wasSuccessful(): bool

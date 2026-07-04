@@ -89,6 +89,7 @@ class MonitoringService
 
         $scanResult = $this->storeScan($device, $scanData);
         app(FaultDetectionService::class)->detectForScan($scanResult);
+        app(NetworkFaultIntelligenceService::class)->analyzeScanResult($scanResult);
 
         Event::log(
             $device->account_id,

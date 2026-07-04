@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MikrotikPullMonitoringRun extends Model
 {
@@ -47,5 +48,10 @@ class MikrotikPullMonitoringRun extends Model
     public function scanResult(): BelongsTo
     {
         return $this->belongsTo(ScanResult::class);
+    }
+
+    public function networkFaultEvents(): HasMany
+    {
+        return $this->hasMany(NetworkFaultEvent::class);
     }
 }

@@ -116,6 +116,11 @@ class MikrotikDevice extends Model
         return $this->hasOne(MikrotikPullMonitoringRun::class)->latestOfMany('started_at');
     }
 
+    public function networkFaultEvents(): HasMany
+    {
+        return $this->hasMany(NetworkFaultEvent::class);
+    }
+
     public function accessPoints(): HasMany
     {
         return $this->hasMany(AccessPoint::class);

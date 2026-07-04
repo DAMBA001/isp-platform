@@ -126,6 +126,8 @@ class MikrotikPullMonitoringService
                 ]);
             });
 
+            app(NetworkFaultIntelligenceService::class)->analyzePullMonitoringRun($run->refresh());
+
             return [
                 'status' => 'failed',
                 'message' => $message,
@@ -159,6 +161,8 @@ class MikrotikPullMonitoringService
             ]);
         });
 
+        app(NetworkFaultIntelligenceService::class)->analyzePullMonitoringRun($run->refresh());
+
         return [
             'status' => 'succeeded',
             'message' => 'Scheduled pull scan completed.',
@@ -177,7 +181,7 @@ class MikrotikPullMonitoringService
         $now = now();
 
         DB::transaction(function () use ($device, $message, $code, $now) {
-            MikrotikPullMonitoringRun::create([
+            $run = MikrotikPullMonitoringRun::create([
                 'account_id' => $device->account_id,
                 'site_id' => $device->site_id,
                 'mikrotik_device_id' => $device->id,
@@ -196,6 +200,8 @@ class MikrotikPullMonitoringService
                 'pull_monitoring_last_status' => 'skipped',
                 'pull_monitoring_last_error' => $message,
             ]);
+
+            app(NetworkFaultIntelligenceService::class)->analyzePullMonitoringRun($run);
         });
 
         return [

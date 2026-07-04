@@ -22,6 +22,7 @@ use App\Services\FreeScanService;
 use App\Services\MikrotikScanParserService;
 use App\Services\MikrotikPullMonitoringService;
 use App\Services\MikrotikPushSnapshotService;
+use App\Services\NetworkFaultIntelligenceService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
@@ -298,6 +299,7 @@ Artisan::command('macho:rescore-scan {scanResult : Scan result ID}', function (M
 
     $scanResult->refresh()->load('detectedDevices');
     app(DeviceObservationService::class)->ingestScanResult($scanResult);
+    $faultEvents = app(NetworkFaultIntelligenceService::class)->analyzeScanResult($scanResult);
 
     $after = $scanResult->detectedDevices
         ->whereIn('device_category', ['likely_ap', 'possible_ap'])
@@ -308,9 +310,67 @@ Artisan::command('macho:rescore-scan {scanResult : Scan result ID}', function (M
     $this->line('devices_updated: ' . $updated);
     $this->line('ap_candidates_before: ' . $before);
     $this->line('ap_candidates_after: ' . $after);
+    $this->line('fault_events_touched: ' . $faultEvents->count());
 
     return 0;
 })->purpose('Rescore saved detected devices from existing read-only scan evidence');
+
+Artisan::command('macho:analyze-faults {scanResult : Scan result ID}', function (NetworkFaultIntelligenceService $faults) {
+    $scanResult = ScanResult::with(['detectedDevices', 'gatewayHealth'])->find((int) $this->argument('scanResult'));
+
+    if (! $scanResult) {
+        $this->error('Scan result not found.');
+
+        return 1;
+    }
+
+    $events = $faults->analyzeScanResult($scanResult);
+
+    $this->info('Fault location intelligence analysis complete.');
+    $this->line('scan_result_id: ' . $scanResult->id);
+    $this->line('fault_events_touched: ' . $events->count());
+
+    foreach ($events as $event) {
+        $this->line('event #' . $event->id . ': ' . $event->severity . ' / ' . $event->suspected_scope . ' / ' . $event->title);
+    }
+
+    $this->warn('Stored-data analysis only; no MikroTik gateway was contacted.');
+
+    return 0;
+})->purpose('Analyze stored scan-result evidence for fault location intelligence without contacting a MikroTik');
+
+Artisan::command('macho:analyze-site-faults {site : Site ID} {--device= : Optional MikroTik gateway ID}', function (NetworkFaultIntelligenceService $faults) {
+    $site = Site::find((int) $this->argument('site'));
+
+    if (! $site) {
+        $this->error('Site not found.');
+
+        return 1;
+    }
+
+    $deviceId = filled($this->option('device')) ? (int) $this->option('device') : null;
+
+    if ($deviceId !== null && ! MikrotikDevice::where('site_id', $site->id)->whereKey($deviceId)->exists()) {
+        $this->error('MikroTik gateway was not found for this site.');
+
+        return 1;
+    }
+
+    $events = $faults->analyzeSite($site->id, $deviceId);
+
+    $this->info('Site fault location intelligence analysis complete.');
+    $this->line('site_id: ' . $site->id);
+    $this->line('device_id: ' . ($deviceId ?: 'latest'));
+    $this->line('fault_events_touched: ' . $events->count());
+
+    foreach ($events as $event) {
+        $this->line('event #' . $event->id . ': ' . $event->severity . ' / ' . $event->suspected_scope . ' / ' . $event->title);
+    }
+
+    $this->warn('Stored-data analysis only; no MikroTik gateway was contacted.');
+
+    return 0;
+})->purpose('Analyze latest stored site/gateway evidence for fault location intelligence without contacting a MikroTik');
 
 Artisan::command('macho:ingest-observations {scanResult : Scan result ID}', function (DeviceObservationService $observations) {
     $scanResult = ScanResult::with('detectedDevices')->find((int) $this->argument('scanResult'));
