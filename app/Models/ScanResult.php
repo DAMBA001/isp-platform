@@ -52,6 +52,11 @@ class ScanResult extends Model
         return $this->hasMany(DetectedDevice::class);
     }
 
+    public function deviceObservations(): HasMany
+    {
+        return $this->hasMany(DeviceObservation::class);
+    }
+
     // One scan → one or more fault diagnoses
     public function faultDetections(): HasMany
     {

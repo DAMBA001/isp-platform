@@ -69,6 +69,11 @@ class MikrotikDevice extends Model
         return $this->hasMany(GatewayHealth::class);
     }
 
+    public function deviceObservations(): HasMany
+    {
+        return $this->hasMany(DeviceObservation::class);
+    }
+
     public function accessPoints(): HasMany
     {
         return $this->hasMany(AccessPoint::class);

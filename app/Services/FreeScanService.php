@@ -179,6 +179,8 @@ class FreeScanService
                 ]);
             }
 
+            app(DeviceObservationService::class)->ingestScanResult($scanResult);
+
             $fingerprint->update([
                 'free_scan_used' => true,
                 'free_scan_used_at' => now(),

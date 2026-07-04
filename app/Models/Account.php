@@ -76,6 +76,11 @@ class Account extends Model
         return $this->hasMany(MikrotikDevice::class);
     }
 
+    public function deviceObservations(): HasMany
+    {
+        return $this->hasMany(DeviceObservation::class);
+    }
+
     // ── HELPER METHODS ─────────────────────────────────────────
 
     /**

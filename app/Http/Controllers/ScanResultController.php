@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ScanResult;
+use App\Models\DeviceObservation;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -31,6 +32,15 @@ class ScanResultController extends Controller
         $activeDevices = $devices->where('ignored', false);
         $rawDeviceEvidence = collect($scanResult->raw_summary_json['detected_devices'] ?? [])
             ->keyBy(fn (array $device) => strtoupper((string) ($device['mac_address'] ?? '')));
+        $deviceObservations = DeviceObservation::query()
+            ->where('account_id', $scanResult->account_id)
+            ->where('site_id', $scanResult->site_id)
+            ->where('mikrotik_device_id', $scanResult->mikrotik_device_id)
+            ->orderByDesc('confidence_score')
+            ->orderByDesc('seen_count')
+            ->orderByDesc('last_seen_at')
+            ->limit(30)
+            ->get();
 
         return view('scan-results.show', [
             'scanResult' => $scanResult,
@@ -53,6 +63,7 @@ class ScanResultController extends Controller
                 'ignored' => $devices->filter(fn ($device) => $device->ignored || $device->device_category === 'ignored'),
             ],
             'rawDeviceEvidence' => $rawDeviceEvidence,
+            'deviceObservations' => $deviceObservations,
             'faultDetections' => $scanResult->faultDetections,
         ]);
     }

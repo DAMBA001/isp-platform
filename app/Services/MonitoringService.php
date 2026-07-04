@@ -172,6 +172,8 @@ class MonitoringService
                 ]);
             }
 
+            app(DeviceObservationService::class)->ingestScanResult($scanResult);
+
             $device->update([
                 'status' => 'online',
                 'routeros_version' => $scanData['gateway']['routeros_version'],

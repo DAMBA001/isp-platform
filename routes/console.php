@@ -17,6 +17,7 @@ use App\Models\Site;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\MonitoringService;
+use App\Services\DeviceObservationService;
 use App\Services\FreeScanService;
 use App\Services\MikrotikScanParserService;
 use App\Services\ScannerReadinessService;
@@ -244,6 +245,8 @@ Artisan::command('macho:rescore-scan {scanResult : Scan result ID}', function (M
     }
 
     $scanResult->refresh()->load('detectedDevices');
+    app(DeviceObservationService::class)->ingestScanResult($scanResult);
+
     $after = $scanResult->detectedDevices
         ->whereIn('device_category', ['likely_ap', 'possible_ap'])
         ->count();
@@ -256,6 +259,25 @@ Artisan::command('macho:rescore-scan {scanResult : Scan result ID}', function (M
 
     return 0;
 })->purpose('Rescore saved detected devices from existing read-only scan evidence');
+
+Artisan::command('macho:ingest-observations {scanResult : Scan result ID}', function (DeviceObservationService $observations) {
+    $scanResult = ScanResult::with('detectedDevices')->find((int) $this->argument('scanResult'));
+
+    if (! $scanResult) {
+        $this->error('Scan result not found.');
+
+        return 1;
+    }
+
+    $ingested = $observations->ingestScanResult($scanResult);
+
+    $this->info('Device observations ingested.');
+    $this->line('scan_result_id: ' . $scanResult->id);
+    $this->line('observations_touched: ' . $ingested->count());
+    $this->line('gateway_observation_count: ' . $scanResult->mikrotikDevice?->deviceObservations()->count());
+
+    return 0;
+})->purpose('Ingest device observations from an existing scan result without running a MikroTik scan');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

@@ -211,6 +211,62 @@
                 </div>
             </div>
 
+            <div class="macho-card overflow-hidden mb-6">
+                <div class="p-6">
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900">Historical device observations</h3>
+                            <p class="text-sm text-gray-500">
+                                Repeated sightings from saved scan results help identify stable infrastructure over time. These observations are evidence only and still require field verification.
+                            </p>
+                        </div>
+                        <span class="macho-badge border-slate-200 bg-slate-50 text-slate-600">{{ $deviceObservations->count() }} tracked</span>
+                    </div>
+
+                    @if ($deviceObservations->isEmpty())
+                        <x-ui.empty-state title="No observations yet" message="Ingest this scan result to start historical device learning without running a new MikroTik scan." />
+                    @else
+                        <div class="macho-table">
+                            <table class="min-w-full text-sm">
+                                <thead>
+                                <tr class="border-b">
+                                    <th class="text-left py-3">MAC</th>
+                                    <th class="text-left py-3">Hostname / Vendor</th>
+                                    <th class="text-left py-3">Latest IP</th>
+                                    <th class="text-left py-3">Bridge Interface</th>
+                                    <th class="text-left py-3">Seen</th>
+                                    <th class="text-left py-3">First Seen</th>
+                                    <th class="text-left py-3">Last Seen</th>
+                                    <th class="text-left py-3">Band</th>
+                                    <th class="text-left py-3">Category</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                @foreach ($deviceObservations as $observation)
+                                    <tr class="border-b">
+                                        <td class="macho-id py-3 font-semibold">{{ $observation->mac_address }}</td>
+                                        <td class="py-3">
+                                            <p class="font-semibold">{{ $observation->hostname ?: 'No hostname' }}</p>
+                                            <p class="mt-1 text-xs text-slate-500">{{ $observation->vendor ?: 'Unknown vendor' }}</p>
+                                        </td>
+                                        <td class="py-3 macho-id">{{ $observation->ip_address ?: 'No IP' }}</td>
+                                        <td class="py-3">{{ $observation->bridge_interface ?: 'Unknown' }}</td>
+                                        <td class="py-3 font-semibold">{{ $observation->seen_count }}</td>
+                                        <td class="py-3 text-slate-600">{{ $observation->first_seen_at?->diffForHumans() ?? 'Unknown' }}</td>
+                                        <td class="py-3 text-slate-600">{{ $observation->last_seen_at?->diffForHumans() ?? 'Unknown' }}</td>
+                                        <td class="py-3">
+                                            <span class="macho-badge border-slate-200 bg-slate-50 text-slate-700">{{ $observation->confidence_band ?? 'N/A' }}</span>
+                                        </td>
+                                        <td class="py-3">{{ ucfirst(str_replace('_', ' ', $observation->device_category ?? 'unknown')) }}</td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
             <div class="macho-card overflow-hidden">
                 <div class="p-6">
                     <div class="flex items-center justify-between mb-4">

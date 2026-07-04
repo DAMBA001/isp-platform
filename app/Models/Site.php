@@ -42,4 +42,9 @@ class Site extends Model
     {
         return $this->hasMany(ScanResult::class);
     }
+
+    public function deviceObservations(): HasMany
+    {
+        return $this->hasMany(DeviceObservation::class);
+    }
 }
