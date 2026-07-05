@@ -131,6 +131,11 @@ class MikrotikDevice extends Model
         return $this->hasMany(FaultAlertDelivery::class);
     }
 
+    public function pushMonitoringFieldTrials(): HasMany
+    {
+        return $this->hasMany(PushMonitoringFieldTrial::class);
+    }
+
     public function accessPoints(): HasMany
     {
         return $this->hasMany(AccessPoint::class);

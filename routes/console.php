@@ -24,6 +24,7 @@ use App\Services\MikrotikScanParserService;
 use App\Services\MikrotikPullMonitoringService;
 use App\Services\MikrotikPushSnapshotService;
 use App\Services\NetworkFaultIntelligenceService;
+use App\Services\PushMonitoringFieldTrialService;
 use App\Services\PushMonitoringReadinessService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
@@ -524,6 +525,79 @@ Artisan::command('macho:push-readiness {mikrotikDevice : MikroTik gateway ID} {-
 
     return 0;
 })->purpose('Analyze local field readiness for RouterOS push monitoring without contacting a MikroTik');
+
+Artisan::command('macho:field-trial-readiness {mikrotikDevice : MikroTik gateway ID} {--json : Output structured field-trial readiness JSON}', function (PushMonitoringFieldTrialService $fieldTrials) {
+    $device = MikrotikDevice::find((int) $this->argument('mikrotikDevice'));
+
+    if (! $device) {
+        $this->error('MikroTik gateway not found.');
+
+        return 1;
+    }
+
+    $trial = $fieldTrials->latestOrCreate($device);
+    $summary = $fieldTrials->summary($device);
+    $trial = $summary['trial'] ?? $trial->fresh();
+    $snapshot = $summary['latest_snapshot'];
+    $readiness = $summary['readiness'];
+    $quality = $summary['latest_snapshot_quality'];
+
+    $payload = [
+        'trial_id' => $trial?->id,
+        'gateway_id' => $device->id,
+        'gateway_name' => $device->name,
+        'status' => $trial?->status,
+        'public_app_url' => $trial?->public_app_url,
+        'endpoint_url' => $trial?->endpoint_url,
+        'planned_interval_minutes' => $trial?->planned_interval_minutes,
+        'script_mode' => $trial?->script_mode,
+        'readiness_status' => $readiness['status'],
+        'readiness_label' => $readiness['label'],
+        'heartbeat_verified' => $summary['heartbeat_verified'],
+        'full_snapshot_verified' => $summary['full_snapshot_verified'],
+        'latest_snapshot_id' => $snapshot?->id,
+        'latest_snapshot_received_at' => $snapshot?->received_at?->toIso8601String(),
+        'snapshot_quality' => $quality,
+        'last_error' => $trial?->last_error,
+        'checklist' => $summary['checklist'],
+        'local_only' => true,
+    ];
+
+    if ($this->option('json')) {
+        $this->line(json_encode($payload, JSON_PRETTY_PRINT));
+
+        return 0;
+    }
+
+    $this->info('Push monitoring field trial readiness: ' . $readiness['label']);
+    $this->line('trial_id: ' . ($trial?->id ?? 'none'));
+    $this->line('status: ' . ($trial?->status ?? 'not_started'));
+    $this->line('gateway_id: ' . $device->id);
+    $this->line('endpoint_url: ' . ($trial?->endpoint_url ?? $readiness['endpoint_url']));
+    $this->line('planned_interval_minutes: ' . ($trial?->planned_interval_minutes ?? PushMonitoringFieldTrialService::DEFAULT_INTERVAL_MINUTES));
+    $this->line('script_mode: ' . ($trial?->script_mode ?? 'heartbeat'));
+    $this->line('latest_snapshot_id: ' . ($snapshot?->id ?? 'none'));
+    $this->line('snapshot_mode: ' . $quality['mode']);
+    $this->line('heartbeat_verified: ' . ($summary['heartbeat_verified'] ? 'yes' : 'no'));
+    $this->line('full_snapshot_verified: ' . ($summary['full_snapshot_verified'] ? 'yes' : 'no'));
+
+    if ($trial?->last_error) {
+        $this->warn('last_error: ' . $trial->last_error);
+    }
+
+    $this->newLine();
+    $this->line('Checklist:');
+
+    foreach ($summary['checklist'] as $item) {
+        $this->line(' - [' . (($item['complete'] ?? false) ? 'DONE' : 'OPEN') . '] ' . $item['label']);
+    }
+
+    $this->newLine();
+    $this->line('Next action: ' . $readiness['next_action']);
+    $this->warn('Local field-trial analysis only; no MikroTik gateway was contacted, no scan was run, and no token is required.');
+
+    return 0;
+})->purpose('Analyze local push monitoring field-trial readiness without contacting a MikroTik');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

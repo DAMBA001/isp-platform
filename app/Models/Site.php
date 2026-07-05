@@ -72,4 +72,9 @@ class Site extends Model
     {
         return $this->hasMany(FaultAlertDelivery::class);
     }
+
+    public function pushMonitoringFieldTrials(): HasMany
+    {
+        return $this->hasMany(PushMonitoringFieldTrial::class);
+    }
 }

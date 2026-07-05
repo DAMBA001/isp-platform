@@ -6,10 +6,12 @@ use App\Models\Site;
 use App\Models\ScanResult;
 use App\Models\FaultAlertDelivery;
 use App\Models\FaultNotificationRule;
+use App\Models\MikrotikDevice;
 use App\Models\NetworkFaultEvent;
 use App\Services\FaultAlertService;
 use App\Services\OnboardingService;
 use App\Services\PlanLimitService;
+use App\Services\PushMonitoringFieldTrialService;
 use App\Services\PushMonitoringReadinessService;
 use App\Services\RolePermissionService;
 use App\Services\RouterOsPushScriptGenerator;
@@ -127,6 +129,8 @@ class SiteController extends Controller
             });
         $pushReadinessResults = $site->mikrotikDevices
             ->mapWithKeys(fn ($device) => [$device->id => $pushReadiness->evaluate($device)]);
+        $pushFieldTrialSummaries = $site->mikrotikDevices
+            ->mapWithKeys(fn ($device) => [$device->id => app(PushMonitoringFieldTrialService::class)->summary($device)]);
 
         return view('sites.show', [
             'site' => $site,
@@ -137,8 +141,63 @@ class SiteController extends Controller
             'faultNotificationRule' => $faultNotificationRule,
             'routerOsPushScripts' => $routerOsPushScripts,
             'pushReadinessResults' => $pushReadinessResults,
+            'pushFieldTrialSummaries' => $pushFieldTrialSummaries,
             'continuousMonitoringAllowed' => $planLimits->canUseContinuousMonitoring($request->user()->account),
         ]);
+    }
+
+    public function updatePushFieldTrial(
+        Request $request,
+        Site $site,
+        MikrotikDevice $mikrotikDevice,
+        PushMonitoringFieldTrialService $fieldTrials,
+        RolePermissionService $permissions
+    ): RedirectResponse {
+        $this->authorizeSite($request, $site);
+        $this->authorizeDevice($site, $mikrotikDevice);
+        $permissions->ensureCanManageOperationalData($request->user());
+
+        $validated = $request->validate([
+            'trial_action' => ['required', 'string', 'in:create,reset,preflight,heartbeat,full_snapshot,rollback,complete,notes,checklist'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+            'checklist_key' => ['nullable', 'string', 'max:80'],
+            'checklist_complete' => ['nullable', 'boolean'],
+        ]);
+
+        $trial = match ($validated['trial_action']) {
+            'create', 'reset' => $fieldTrials->reset($mikrotikDevice),
+            default => $fieldTrials->latestOrCreate($mikrotikDevice),
+        };
+
+        $message = match ($validated['trial_action']) {
+            'create', 'reset' => 'Push monitoring field trial record prepared.',
+            'preflight' => 'Field trial preflight marked reviewed.',
+            'heartbeat' => 'Heartbeat verification checked against local snapshots.',
+            'full_snapshot' => 'Full snapshot verification checked against local snapshots.',
+            'rollback' => 'Field trial marked rolled back locally.',
+            'complete' => 'Field trial marked completed locally.',
+            'notes' => 'Field trial notes saved.',
+            'checklist' => 'Field trial checklist updated.',
+        };
+
+        match ($validated['trial_action']) {
+            'preflight' => $fieldTrials->markPreflightReviewed($trial),
+            'heartbeat' => $fieldTrials->recordHeartbeatVerification($trial),
+            'full_snapshot' => $fieldTrials->recordFullSnapshotVerification($trial),
+            'rollback' => $fieldTrials->markRolledBack($trial, $validated['notes'] ?? null),
+            'complete' => $fieldTrials->markCompleted($trial, $validated['notes'] ?? null),
+            'notes' => $fieldTrials->updateNotes($trial, $validated['notes'] ?? null),
+            'checklist' => $fieldTrials->setChecklistItem(
+                $trial,
+                (string) ($validated['checklist_key'] ?? ''),
+                (bool) ($validated['checklist_complete'] ?? false)
+            ),
+            default => $trial,
+        };
+
+        return redirect()
+            ->route('sites.show', $site)
+            ->with('success', $message);
     }
 
     public function updateFaultNotificationRule(Request $request, Site $site, RolePermissionService $permissions): RedirectResponse
@@ -183,6 +242,14 @@ class SiteController extends Controller
     {
         abort_unless(
             $site->account_id === $request->user()->account_id,
+            403
+        );
+    }
+
+    private function authorizeDevice(Site $site, MikrotikDevice $mikrotikDevice): void
+    {
+        abort_unless(
+            $mikrotikDevice->site_id === $site->id && $mikrotikDevice->account_id === $site->account_id,
             403
         );
     }

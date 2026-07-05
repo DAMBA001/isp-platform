@@ -6,8 +6,10 @@ use App\Models\Account;
 use App\Models\DeviceObservation;
 use App\Models\MikrotikDevice;
 use App\Models\MikrotikPushSnapshot;
+use App\Models\PushMonitoringFieldTrial;
 use App\Models\Site;
 use App\Models\User;
+use App\Services\PushMonitoringFieldTrialService;
 use App\Services\RouterOsPushScriptGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -453,6 +455,47 @@ class PushSnapshotMonitoringTest extends TestCase
             ->assertDontSee($hash, false);
     }
 
+    public function test_site_page_renders_push_field_trial_controls_without_secrets(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [$user, $site, $device] = $this->network();
+        $hash = $this->enablePush($device, 'macho_field_trial_secret');
+
+        $this->actingAs($user)
+            ->get(route('sites.show', $site) . '#push-snapshot-monitoring')
+            ->assertOk()
+            ->assertSee('Push monitoring field trial')
+            ->assertSee('Create / reset trial')
+            ->assertSee('Mark preflight reviewed')
+            ->assertSee('Verify heartbeat')
+            ->assertSee('Verify full snapshot')
+            ->assertSee('Field trial runbook')
+            ->assertSee('Viewing this page and using these controls does not contact the MikroTik', false)
+            ->assertDontSee('macho_field_trial_secret', false)
+            ->assertDontSee($hash, false);
+    }
+
+    public function test_push_field_trial_record_can_be_created_from_site_page(): void
+    {
+        [$user, $site, $device] = $this->network();
+
+        $this->actingAs($user)
+            ->patch(route('mikrotik-devices.push-field-trial.update', [$site, $device]), [
+                'trial_action' => 'create',
+            ])
+            ->assertRedirect(route('sites.show', $site));
+
+        $this->assertDatabaseHas('push_monitoring_field_trials', [
+            'account_id' => $device->account_id,
+            'site_id' => $site->id,
+            'mikrotik_device_id' => $device->id,
+            'status' => 'planned',
+            'script_mode' => 'heartbeat',
+            'planned_interval_minutes' => 10,
+        ]);
+    }
+
     public function test_no_routeros_script_auto_install_route_exists(): void
     {
         $matchingRoutes = collect(Route::getRoutes())
@@ -509,6 +552,137 @@ class PushSnapshotMonitoringTest extends TestCase
         $this->assertArrayHasKey('status', $decoded);
         $this->assertArrayHasKey('checks', $decoded);
         $this->assertArrayHasKey('recommendations', $decoded);
+    }
+
+    public function test_localhost_app_url_marks_field_trial_not_ready(): void
+    {
+        URL::forceRootUrl('http://127.0.0.1');
+        URL::forceScheme('http');
+        [, , $device] = $this->network();
+
+        $summary = app(PushMonitoringFieldTrialService::class)->summary($device);
+        $publicUrlCheck = collect($summary['checklist'])->firstWhere('key', 'public_https_url_ready');
+
+        $this->assertSame('not_ready', $summary['readiness']['status']);
+        $this->assertFalse($publicUrlCheck['complete']);
+    }
+
+    public function test_heartbeat_verification_uses_recent_empty_snapshot_only(): void
+    {
+        [, , $device] = $this->network();
+        $service = app(PushMonitoringFieldTrialService::class);
+        $trial = $service->latestOrCreate($device);
+        $this->createPushSnapshot($device, $this->heartbeatPayload(), now());
+
+        $updated = $service->recordHeartbeatVerification($trial);
+
+        $this->assertSame('heartbeat_verified', $updated->status);
+        $this->assertNotNull($updated->heartbeat_verified_at);
+        $this->assertNull($updated->full_snapshot_verified_at);
+    }
+
+    public function test_heartbeat_verification_rejects_stale_snapshot(): void
+    {
+        [, , $device] = $this->network();
+        $service = app(PushMonitoringFieldTrialService::class);
+        $trial = $service->latestOrCreate($device);
+        $this->createPushSnapshot($device, $this->heartbeatPayload(), now()->subDays(2));
+
+        $updated = $service->recordHeartbeatVerification($trial);
+
+        $this->assertSame('failed', $updated->status);
+        $this->assertStringContainsString('No recent local push snapshot', $updated->last_error);
+    }
+
+    public function test_full_snapshot_verification_requires_richer_arrays(): void
+    {
+        [, , $device] = $this->network();
+        $service = app(PushMonitoringFieldTrialService::class);
+        $trial = $service->latestOrCreate($device);
+
+        $this->createPushSnapshot($device, $this->heartbeatPayload(), now());
+        $failed = $service->recordFullSnapshotVerification($trial);
+
+        $this->assertSame('failed', $failed->status);
+        $this->assertStringContainsString('does not contain richer', $failed->last_error);
+
+        $this->createPushSnapshot($device, $this->payload(), now()->addMinute());
+        $verified = $service->recordFullSnapshotVerification($failed);
+
+        $this->assertSame('full_snapshot_verified', $verified->status);
+        $this->assertSame('full_snapshot', $verified->script_mode);
+        $this->assertNotNull($verified->full_snapshot_verified_at);
+    }
+
+    public function test_field_trial_command_is_local_only_and_hides_secrets(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+        $hash = $this->enablePush($device, 'macho_field_command_secret');
+
+        Artisan::call('macho:field-trial-readiness', ['mikrotikDevice' => $device->id]);
+
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('Push monitoring field trial readiness:', $output);
+        $this->assertStringContainsString('no MikroTik gateway was contacted', $output);
+        $this->assertStringNotContainsString('macho_field_command_secret', $output);
+        $this->assertStringNotContainsString($hash, $output);
+        $this->assertDatabaseHas('push_monitoring_field_trials', [
+            'mikrotik_device_id' => $device->id,
+        ]);
+    }
+
+    public function test_field_trial_json_command_outputs_safe_structured_status(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+        $hash = $this->enablePush($device, 'macho_json_secret');
+
+        Artisan::call('macho:field-trial-readiness', [
+            'mikrotikDevice' => $device->id,
+            '--json' => true,
+        ]);
+
+        $output = Artisan::output();
+        $decoded = json_decode($output, true);
+
+        $this->assertIsArray($decoded);
+        $this->assertTrue($decoded['local_only']);
+        $this->assertArrayHasKey('checklist', $decoded);
+        $this->assertArrayHasKey('snapshot_quality', $decoded);
+        $this->assertStringNotContainsString('macho_json_secret', $output);
+        $this->assertStringNotContainsString($hash, $output);
+    }
+
+    public function test_rollback_and_completed_actions_only_update_local_field_trial(): void
+    {
+        [$user, $site, $device] = $this->network();
+
+        $this->actingAs($user)
+            ->patch(route('mikrotik-devices.push-field-trial.update', [$site, $device]), [
+                'trial_action' => 'rollback',
+                'notes' => 'Stopped before scheduler install.',
+            ])
+            ->assertRedirect(route('sites.show', $site));
+
+        $trial = PushMonitoringFieldTrial::where('mikrotik_device_id', $device->id)->latest()->first();
+        $this->assertSame('rolled_back', $trial->status);
+        $this->assertNotNull($trial->rolled_back_at);
+        $this->assertSame('Stopped before scheduler install.', $trial->notes);
+        $this->assertDatabaseCount('mikrotik_push_snapshots', 0);
+
+        $this->actingAs($user)
+            ->patch(route('mikrotik-devices.push-field-trial.update', [$site, $device]), [
+                'trial_action' => 'complete',
+            ])
+            ->assertRedirect(route('sites.show', $site));
+
+        $this->assertSame('completed', $trial->fresh()->status);
+        $this->assertNotNull($trial->fresh()->completed_at);
+        $this->assertDatabaseCount('mikrotik_push_snapshots', 0);
     }
 
     public function test_other_account_cannot_manage_push_token(): void

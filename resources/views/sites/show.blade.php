@@ -515,6 +515,20 @@
                                         'warning' => 'warning',
                                         default => 'failed',
                                     };
+                                    $fieldTrialSummary = $pushFieldTrialSummaries[$device->id] ?? null;
+                                    $fieldTrial = $fieldTrialSummary['trial'] ?? null;
+                                    $fieldTrialStatus = $fieldTrial?->status ?? 'not_started';
+                                    $fieldTrialBadgeStatus = match ($fieldTrialStatus) {
+                                        'ready', 'heartbeat_verified', 'full_snapshot_verified', 'completed' => 'healthy',
+                                        'failed', 'rolled_back' => 'failed',
+                                        default => 'warning',
+                                    };
+                                    $fieldTrialChecklist = $fieldTrialSummary['checklist'] ?? [];
+                                    $fieldTrialQuality = $fieldTrialSummary['latest_snapshot_quality'] ?? [
+                                        'mode' => 'none',
+                                        'counts' => ['interfaces' => 0, 'bridge_hosts' => 0, 'arp_entries' => 0, 'dhcp_leases' => 0],
+                                    ];
+                                    $fieldTrialSnapshot = $fieldTrialSummary['latest_snapshot'] ?? null;
                                     $endpointUrl = $scriptBundle['endpoint_url'] ?? route('api.mikrotik.snapshots.store', $device);
                                     $recentPushSnapshots = $device->pushSnapshots()->latest('received_at')->limit(5)->get();
                                 @endphp
@@ -678,6 +692,182 @@
                                             </div>
                                         </section>
                                     @endif
+
+                                    <section class="mt-4 rounded-lg border border-cyan-200 bg-cyan-50 p-4">
+                                        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                                            <div>
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <h5 class="text-sm font-bold text-cyan-950">Push monitoring field trial</h5>
+                                                    <x-ui.status-badge :status="$fieldTrialBadgeStatus">{{ ucfirst(str_replace('_', ' ', $fieldTrialStatus)) }}</x-ui.status-badge>
+                                                </div>
+                                                <p class="mt-1 text-xs text-cyan-900">
+                                                    Local field-trial tracker only. Viewing this page and using these controls does not contact the MikroTik, install scripts, create schedulers, or run scans.
+                                                </p>
+                                            </div>
+
+                                            @if ($canManageOperationalData)
+                                                <div class="flex flex-wrap gap-2">
+                                                    <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <input type="hidden" name="trial_action" value="create">
+                                                        <button type="submit" class="rounded-md bg-cyan-700 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-800">Create / reset trial</button>
+                                                    </form>
+                                                    <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <input type="hidden" name="trial_action" value="preflight">
+                                                        <button type="submit" class="rounded-md border border-cyan-300 bg-white px-3 py-2 text-xs font-semibold text-cyan-900 hover:bg-cyan-100">Mark preflight reviewed</button>
+                                                    </form>
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        <div class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Public app URL</p>
+                                                <p class="mt-1 break-all font-mono text-xs text-slate-700">{{ $fieldTrial?->public_app_url ?? config('app.url') }}</p>
+                                            </div>
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Endpoint reminder</p>
+                                                <p class="mt-1 break-all font-mono text-xs text-slate-700">{{ $fieldTrial?->endpoint_url ?? $endpointUrl }}</p>
+                                            </div>
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Planned interval</p>
+                                                <p class="mt-1 text-sm font-semibold text-slate-900">{{ $fieldTrial?->planned_interval_minutes ?? 10 }} minutes</p>
+                                                <p class="mt-1 text-xs text-slate-500">Use 5 to 15 minutes after heartbeat is stable.</p>
+                                            </div>
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Script mode</p>
+                                                <p class="mt-1 text-sm font-semibold text-slate-900">{{ ucfirst(str_replace('_', ' ', $fieldTrial?->script_mode ?? 'heartbeat')) }}</p>
+                                                <p class="mt-1 text-xs text-slate-500">Start with heartbeat; test full snapshot only after manual review.</p>
+                                            </div>
+                                        </div>
+
+                                        <div class="mt-3 grid gap-3 lg:grid-cols-3">
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Stored evidence</p>
+                                                <p class="mt-1 text-sm font-semibold text-slate-900">{{ ucfirst(str_replace('_', ' ', $fieldTrialQuality['mode'])) }} snapshot</p>
+                                                <p class="mt-1 text-xs text-slate-500">
+                                                    Latest snapshot: {{ $fieldTrialSnapshot?->id ? '#' . $fieldTrialSnapshot->id : 'None' }}.
+                                                    Interfaces {{ $fieldTrialQuality['counts']['interfaces'] ?? 0 }},
+                                                    bridge {{ $fieldTrialQuality['counts']['bridge_hosts'] ?? 0 }},
+                                                    ARP {{ $fieldTrialQuality['counts']['arp_entries'] ?? 0 }},
+                                                    DHCP {{ $fieldTrialQuality['counts']['dhcp_leases'] ?? 0 }}.
+                                                </p>
+                                            </div>
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Verification stamps</p>
+                                                <p class="mt-1 text-xs text-slate-600">Preflight: {{ $fieldTrial?->preflight_passed_at?->diffForHumans() ?? 'Not reviewed' }}</p>
+                                                <p class="mt-1 text-xs text-slate-600">Heartbeat: {{ $fieldTrial?->heartbeat_verified_at?->diffForHumans() ?? 'Not verified' }}</p>
+                                                <p class="mt-1 text-xs text-slate-600">Full snapshot: {{ $fieldTrial?->full_snapshot_verified_at?->diffForHumans() ?? 'Not verified' }}</p>
+                                            </div>
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">Local vs field</p>
+                                                <p class="mt-1 text-xs text-slate-600">
+                                                    127.0.0.1 and private LAN URLs are local only. A field MikroTik must reach this endpoint from its gateway. If the router is behind NAT or a private LAN, push monitoring is better for constant history than scheduled pull.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        @if ($fieldTrial?->last_error)
+                                            <div class="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800">
+                                                {{ $fieldTrial->last_error }}
+                                            </div>
+                                        @endif
+
+                                        <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+                                            <div class="rounded-md border border-cyan-200 bg-white p-3">
+                                                <h6 class="text-xs font-bold uppercase tracking-wide text-cyan-800">Field checklist</h6>
+                                                <div class="mt-2 space-y-2">
+                                                    @foreach ($fieldTrialChecklist as $item)
+                                                        <div class="flex flex-col gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 sm:flex-row sm:items-center sm:justify-between">
+                                                            <div>
+                                                                <p class="text-xs font-semibold text-slate-900">{{ $item['label'] }}</p>
+                                                                <p class="mt-1 text-xs text-slate-500">{{ ($item['complete'] ?? false) ? 'Done' : 'Open' }}</p>
+                                                            </div>
+                                                            <div class="flex items-center gap-2">
+                                                                <x-ui.status-badge :status="($item['complete'] ?? false) ? 'healthy' : 'warning'">{{ ($item['complete'] ?? false) ? 'Done' : 'Open' }}</x-ui.status-badge>
+                                                                @if ($canManageOperationalData)
+                                                                    <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}">
+                                                                        @csrf
+                                                                        @method('PATCH')
+                                                                        <input type="hidden" name="trial_action" value="checklist">
+                                                                        <input type="hidden" name="checklist_key" value="{{ $item['key'] }}">
+                                                                        <input type="hidden" name="checklist_complete" value="{{ ($item['complete'] ?? false) ? 0 : 1 }}">
+                                                                        <button type="submit" class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                                                            {{ ($item['complete'] ?? false) ? 'Reopen' : 'Mark done' }}
+                                                                        </button>
+                                                                    </form>
+                                                                @endif
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+
+                                            <div class="space-y-3">
+                                                <section class="rounded-md border border-cyan-200 bg-white p-3">
+                                                    <h6 class="text-xs font-bold uppercase tracking-wide text-cyan-800">Safe verification controls</h6>
+                                                    <p class="mt-1 text-xs text-slate-600">These buttons inspect local database evidence only. They do not contact the MikroTik.</p>
+                                                    @if ($canManageOperationalData)
+                                                        <div class="mt-3 flex flex-wrap gap-2">
+                                                            <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="trial_action" value="heartbeat">
+                                                                <button type="submit" class="rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Verify heartbeat</button>
+                                                            </form>
+                                                            <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="trial_action" value="full_snapshot">
+                                                                <button type="submit" class="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-black">Verify full snapshot</button>
+                                                            </form>
+                                                            <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="trial_action" value="rollback">
+                                                                <button type="submit" class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Mark rollback</button>
+                                                            </form>
+                                                            <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <input type="hidden" name="trial_action" value="complete">
+                                                                <button type="submit" class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Mark completed</button>
+                                                            </form>
+                                                        </div>
+                                                    @endif
+                                                </section>
+
+                                                <section class="rounded-md border border-cyan-200 bg-white p-3">
+                                                    <h6 class="text-xs font-bold uppercase tracking-wide text-cyan-800">Field trial runbook</h6>
+                                                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                                                        <li>Before travel, confirm the public HTTPS URL and endpoint are reachable from outside the LAN.</li>
+                                                        <li>At site, paste the reviewed read-only heartbeat script manually and run it once.</li>
+                                                        <li>Verify heartbeat here from the stored snapshot before adding any optional scheduler.</li>
+                                                        <li>For RB951-class routers, keep intervals conservative and watch CPU/memory.</li>
+                                                        <li>Rollback by manually disabling the router scheduler, disabling push monitoring here, and rotating the token if needed.</li>
+                                                    </ul>
+                                                </section>
+
+                                                <section class="rounded-md border border-cyan-200 bg-white p-3">
+                                                    <h6 class="text-xs font-bold uppercase tracking-wide text-cyan-800">Trial notes</h6>
+                                                    @if ($canManageOperationalData)
+                                                        <form method="POST" action="{{ route('mikrotik-devices.push-field-trial.update', [$site, $device]) }}" class="mt-2">
+                                                            @csrf
+                                                            @method('PATCH')
+                                                            <input type="hidden" name="trial_action" value="notes">
+                                                            <textarea name="notes" rows="4" class="w-full rounded-md border-slate-300 text-sm" placeholder="Field observations, rollback notes, or operator handoff">{{ old('notes', $fieldTrial?->notes) }}</textarea>
+                                                            <button type="submit" class="mt-2 rounded-md border border-cyan-300 bg-white px-3 py-2 text-xs font-semibold text-cyan-900 hover:bg-cyan-100">Save notes</button>
+                                                        </form>
+                                                    @else
+                                                        <p class="mt-1 whitespace-pre-line text-xs text-slate-600">{{ $fieldTrial?->notes ?: 'No notes saved yet.' }}</p>
+                                                    @endif
+                                                </section>
+                                            </div>
+                                        </div>
+                                    </section>
 
                                     <div class="mt-4 grid gap-4 lg:grid-cols-2">
                                         <div>

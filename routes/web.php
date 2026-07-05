@@ -196,6 +196,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/sites/{site}/mikrotik-devices/{mikrotikDevice}/push-monitoring', [MikrotikDeviceController::class, 'updatePushMonitoring'])
         ->name('mikrotik-devices.push-monitoring.update');
 
+    Route::patch('/sites/{site}/mikrotik-devices/{mikrotikDevice}/push-field-trial', [SiteController::class, 'updatePushFieldTrial'])
+        ->name('mikrotik-devices.push-field-trial.update');
+
     Route::patch('/sites/{site}/mikrotik-devices/{mikrotikDevice}/pull-monitoring', [MikrotikDeviceController::class, 'updatePullMonitoring'])
         ->name('mikrotik-devices.pull-monitoring.update');
 
