@@ -47,12 +47,30 @@ class MikrotikPushSnapshotController extends Controller
             'model' => ['nullable', 'string', 'max:255'],
             'uptime' => ['nullable', 'string', 'max:255'],
             'cpu_load' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'free_memory' => ['nullable', 'integer', 'min:0'],
-            'total_memory' => ['nullable', 'integer', 'min:0'],
-            'interfaces' => ['nullable', 'array'],
-            'bridge_hosts' => ['nullable', 'array'],
-            'arp_entries' => ['nullable', 'array'],
-            'dhcp_leases' => ['nullable', 'array'],
+            'free_memory' => ['nullable', 'integer', 'min:0', 'max:1099511627776'],
+            'total_memory' => ['nullable', 'integer', 'min:0', 'max:1099511627776'],
+            'interfaces' => ['nullable', 'array', 'max:256'],
+            'interfaces.*' => ['array'],
+            'interfaces.*.name' => ['nullable', 'string', 'max:128'],
+            'interfaces.*.running' => ['nullable', 'boolean'],
+            'interfaces.*.disabled' => ['nullable', 'boolean'],
+            'interfaces.*.type' => ['nullable', 'string', 'max:64'],
+            'bridge_hosts' => ['nullable', 'array', 'max:1024'],
+            'bridge_hosts.*' => ['array'],
+            'bridge_hosts.*.mac_address' => ['nullable', 'string', 'max:64'],
+            'bridge_hosts.*.interface' => ['nullable', 'string', 'max:128'],
+            'bridge_hosts.*.bridge' => ['nullable', 'string', 'max:128'],
+            'arp_entries' => ['nullable', 'array', 'max:1024'],
+            'arp_entries.*' => ['array'],
+            'arp_entries.*.mac_address' => ['nullable', 'string', 'max:64'],
+            'arp_entries.*.ip_address' => ['nullable', 'string', 'max:64'],
+            'arp_entries.*.interface' => ['nullable', 'string', 'max:128'],
+            'dhcp_leases' => ['nullable', 'array', 'max:1024'],
+            'dhcp_leases.*' => ['array'],
+            'dhcp_leases.*.mac_address' => ['nullable', 'string', 'max:64'],
+            'dhcp_leases.*.ip_address' => ['nullable', 'string', 'max:64'],
+            'dhcp_leases.*.hostname' => ['nullable', 'string', 'max:255'],
+            'dhcp_leases.*.status' => ['nullable', 'string', 'max:64'],
             'captured_at' => ['nullable', 'date'],
         ]);
 
@@ -63,7 +81,7 @@ class MikrotikPushSnapshotController extends Controller
             ], 422);
         }
 
-        $snapshot = $snapshots->ingest($mikrotikDevice, $validator->validated() + array_diff_key($payload, $validator->validated()), $request->ip());
+        $snapshot = $snapshots->ingest($mikrotikDevice, $this->sanitizedPayload($validator->validated()), $request->ip());
 
         return response()->json([
             'ok' => true,
@@ -89,5 +107,58 @@ class MikrotikPushSnapshotController extends Controller
         }
 
         return $decoded;
+    }
+
+    private function sanitizedPayload(array $validated): array
+    {
+        $payload = array_intersect_key($validated, array_flip([
+            'identity',
+            'routeros_version',
+            'model',
+            'uptime',
+            'cpu_load',
+            'free_memory',
+            'total_memory',
+            'interfaces',
+            'bridge_hosts',
+            'arp_entries',
+            'dhcp_leases',
+            'captured_at',
+        ]));
+
+        $payload['interfaces'] = $this->sanitizeRows($payload['interfaces'] ?? [], [
+            'name',
+            'running',
+            'disabled',
+            'type',
+        ]);
+        $payload['bridge_hosts'] = $this->sanitizeRows($payload['bridge_hosts'] ?? [], [
+            'mac_address',
+            'interface',
+            'bridge',
+        ]);
+        $payload['arp_entries'] = $this->sanitizeRows($payload['arp_entries'] ?? [], [
+            'mac_address',
+            'ip_address',
+            'interface',
+        ]);
+        $payload['dhcp_leases'] = $this->sanitizeRows($payload['dhcp_leases'] ?? [], [
+            'mac_address',
+            'ip_address',
+            'hostname',
+            'status',
+        ]);
+
+        return $payload;
+    }
+
+    private function sanitizeRows(array $rows, array $allowedKeys): array
+    {
+        $allowed = array_flip($allowedKeys);
+
+        return array_map(
+            fn (array $row) => array_intersect_key($row, $allowed),
+            array_values(array_filter($rows, 'is_array'))
+        );
     }
 }

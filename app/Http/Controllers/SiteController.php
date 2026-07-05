@@ -11,6 +11,7 @@ use App\Services\FaultAlertService;
 use App\Services\OnboardingService;
 use App\Services\PlanLimitService;
 use App\Services\RolePermissionService;
+use App\Services\RouterOsPushScriptGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -68,7 +69,13 @@ class SiteController extends Controller
             ->with('success', 'Site created successfully.');
     }
 
-    public function show(Request $request, Site $site, OnboardingService $onboarding, PlanLimitService $planLimits): View
+    public function show(
+        Request $request,
+        Site $site,
+        OnboardingService $onboarding,
+        PlanLimitService $planLimits,
+        RouterOsPushScriptGenerator $pushScripts
+    ): View
     {
         $this->authorizeSite($request, $site);
 
@@ -110,6 +117,12 @@ class SiteController extends Controller
             ->whereNull('mikrotik_device_id')
             ->latest()
             ->first();
+        $routerOsPushScripts = $site->mikrotikDevices
+            ->mapWithKeys(function ($device) use ($pushScripts) {
+                $token = session('push_token_device_id') === $device->id ? session('push_token_once') : null;
+
+                return [$device->id => $pushScripts->bundle($device, $token)];
+            });
 
         return view('sites.show', [
             'site' => $site,
@@ -118,6 +131,7 @@ class SiteController extends Controller
             'networkFaultEvents' => $networkFaultEvents,
             'faultAlertDeliveries' => $faultAlertDeliveries,
             'faultNotificationRule' => $faultNotificationRule,
+            'routerOsPushScripts' => $routerOsPushScripts,
             'continuousMonitoringAllowed' => $planLimits->canUseContinuousMonitoring($request->user()->account),
         ]);
     }

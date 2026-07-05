@@ -508,8 +508,8 @@
                             @foreach ($site->mikrotikDevices as $device)
                                 @php
                                     $tokenForThisDevice = session('push_token_device_id') === $device->id ? session('push_token_once') : null;
-                                    $endpointUrl = route('api.mikrotik.snapshots.store', $device);
-                                    $scriptToken = $tokenForThisDevice ?: '<PASTE_ONE_TIME_PUSH_TOKEN>';
+                                    $scriptBundle = $routerOsPushScripts[$device->id] ?? [];
+                                    $endpointUrl = $scriptBundle['endpoint_url'] ?? route('api.mikrotik.snapshots.store', $device);
                                     $recentPushSnapshots = $device->pushSnapshots()->latest('received_at')->limit(5)->get();
                                 @endphp
 
@@ -526,6 +526,9 @@
                                             </div>
                                             <p class="mt-1 text-xs text-slate-500">
                                                 Last push: {{ $device->last_push_seen_at?->diffForHumans() ?? 'Never' }} · Source IP: {{ $device->last_push_ip ?: 'Unknown' }}
+                                            </p>
+                                            <p class="mt-2 text-xs text-slate-500">
+                                                Endpoint URL. Public deployments need an APP_URL/domain reachable by the MikroTik; 127.0.0.1 is only useful for local testing.
                                             </p>
                                             <p class="mt-2 break-all rounded-md bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">
                                                 {{ $endpointUrl }}
@@ -573,28 +576,56 @@
 
                                     <div class="mt-4 grid gap-4 lg:grid-cols-2">
                                         <div>
-                                            <h5 class="text-sm font-bold text-slate-900">Manual RouterOS script skeleton</h5>
-                                            <p class="mt-1 text-xs text-slate-500">Copy and adapt manually on the MikroTik. This only gathers read-only system data and posts it to MACHO APP.</p>
-                                            <textarea readonly class="mt-2 h-64 w-full rounded-md border-slate-300 bg-slate-950 p-3 font-mono text-xs text-slate-100">:local endpoint "{{ $endpointUrl }}"
-:local token "{{ $scriptToken }}"
-:local identity [/system identity get name]
-:local version [/system resource get version]
-:local board [/system resource get board-name]
-:local uptime [/system resource get uptime]
-:local cpu [/system resource get cpu-load]
-:local freeMemory [/system resource get free-memory]
-:local totalMemory [/system resource get total-memory]
+                                            <div class="space-y-4">
+                                                <section>
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <h5 class="text-sm font-bold text-slate-900">Basic heartbeat script</h5>
+                                                        <span class="macho-badge border-emerald-200 bg-emerald-50 text-emerald-700">Safe default</span>
+                                                    </div>
+                                                    <p class="mt-1 text-xs text-slate-500">Safest and smallest read-only script. Start here, then move to the full snapshot only after manual review.</p>
+                                                    <textarea readonly class="mt-2 h-64 w-full rounded-md border-slate-300 bg-slate-950 p-3 font-mono text-xs text-slate-100">{{ $scriptBundle['basic_script'] ?? '' }}</textarea>
+                                                </section>
 
-:local payload ("{\"identity\":\"" . $identity . "\",\"routeros_version\":\"" . $version . "\",\"model\":\"" . $board . "\",\"uptime\":\"" . $uptime . "\",\"cpu_load\":" . $cpu . ",\"free_memory\":" . $freeMemory . ",\"total_memory\":" . $totalMemory . ",\"interfaces\":[],\"bridge_hosts\":[],\"arp_entries\":[],\"dhcp_leases\":[]}")
+                                                <section>
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <h5 class="text-sm font-bold text-slate-900">RouterOS v7 full snapshot script</h5>
+                                                        <span class="macho-badge border-amber-200 bg-amber-50 text-amber-700">Beta / manual review</span>
+                                                    </div>
+                                                    <p class="mt-1 text-xs text-slate-500">Collects read-only interface, bridge host, ARP, and DHCP lease evidence for historical observations. This has not been field-tested from this screen yet.</p>
+                                                    <textarea readonly class="mt-2 h-96 w-full rounded-md border-slate-300 bg-slate-950 p-3 font-mono text-xs text-slate-100">{{ $scriptBundle['full_script'] ?? '' }}</textarea>
+                                                </section>
 
-/tool fetch url=$endpoint http-method=post http-header-field=("Authorization: Bearer " . $token . ",Content-Type: application/json") http-data=$payload output=none</textarea>
-
-                                            <h5 class="mt-4 text-sm font-bold text-slate-900">Optional manual scheduler example</h5>
-                                            <p class="mt-1 text-xs text-slate-500">Only add a scheduler if the operator approves it on the MikroTik. MACHO APP does not install this automatically.</p>
-                                            <textarea readonly class="mt-2 h-24 w-full rounded-md border-slate-300 bg-slate-50 p-3 font-mono text-xs text-slate-700">/system scheduler add name=macho-push-snapshot interval=10m on-event="/system script run macho-push-snapshot" comment="Manual MACHO APP read-only push snapshot"</textarea>
+                                                <section>
+                                                    <h5 class="text-sm font-bold text-slate-900">Optional scheduler example</h5>
+                                                    <p class="mt-1 text-xs text-slate-500">Manual only. Recommended push interval is 5 to 15 minutes. MACHO APP never creates this scheduler on the router.</p>
+                                                    <textarea readonly class="mt-2 h-24 w-full rounded-md border-slate-300 bg-slate-50 p-3 font-mono text-xs text-slate-700">{{ $scriptBundle['scheduler_snippet'] ?? '' }}</textarea>
+                                                </section>
+                                            </div>
                                         </div>
 
                                         <div>
+                                            <div class="mb-4 space-y-4">
+                                                <section class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                                                    <h5 class="text-sm font-bold text-slate-900">Security notes</h5>
+                                                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                                                        <li>The app does not auto-install RouterOS scripts or schedulers.</li>
+                                                        <li>Token is shown only once. If it was lost or exposed, rotate the token and copy the new script.</li>
+                                                        <li>The stored token hash is never displayed; generated scripts use {{ $scriptBundle['token_placeholder'] ?? 'TOKEN_PLACEHOLDER' }} when no one-time token is available.</li>
+                                                        <li>Scripts are read-only evidence collectors, but the operator must still review before pasting.</li>
+                                                    </ul>
+                                                </section>
+
+                                                <section class="rounded-lg border border-cyan-200 bg-cyan-50 p-3">
+                                                    <h5 class="text-sm font-bold text-cyan-950">Troubleshooting notes</h5>
+                                                    <ul class="mt-2 space-y-1 text-xs text-cyan-900">
+                                                        <li>Use heartbeat first to confirm reachability.</li>
+                                                        <li>The MikroTik must reach this app over the endpoint URL shown above.</li>
+                                                        <li>For local testing, use the safe fake push command instead of contacting a physical router.</li>
+                                                        <li>If public hosting changes, rotate the token and paste the regenerated script.</li>
+                                                    </ul>
+                                                </section>
+                                            </div>
+
                                             <h5 class="text-sm font-bold text-slate-900">Recent push snapshots</h5>
                                             <p class="mt-1 text-xs text-slate-500">Raw snapshot history is stored for audit and device-observation updates. Tokens and passwords are never shown here.</p>
 

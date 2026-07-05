@@ -427,7 +427,7 @@ Artisan::command('macho:ingest-observations {scanResult : Scan result ID}', func
     return 0;
 })->purpose('Ingest device observations from an existing scan result without running a MikroTik scan');
 
-Artisan::command('macho:push-snapshot-test {mikrotikDevice : MikroTik gateway ID}', function (MikrotikPushSnapshotService $snapshots) {
+Artisan::command('macho:simulate-routeros-push {mikrotikDevice : MikroTik gateway ID}', function (MikrotikPushSnapshotService $snapshots) {
     $device = MikrotikDevice::find((int) $this->argument('mikrotikDevice'));
 
     if (! $device) {
@@ -444,6 +444,12 @@ Artisan::command('macho:push-snapshot-test {mikrotikDevice : MikroTik gateway ID
         'cpu_load' => 12,
         'free_memory' => 12345678,
         'total_memory' => 67108864,
+        'interfaces' => [[
+            'name' => 'ether3',
+            'running' => true,
+            'disabled' => false,
+            'type' => 'ether',
+        ]],
         'bridge_hosts' => [[
             'mac_address' => '58:B4:BB:F1:70:9C',
             'interface' => 'ether3',
@@ -463,12 +469,19 @@ Artisan::command('macho:push-snapshot-test {mikrotikDevice : MikroTik gateway ID
         'captured_at' => now()->toISOString(),
     ], '127.0.0.1');
 
-    $this->info('Local fake push snapshot ingested.');
+    $this->info('Local fake RouterOS push snapshot ingested.');
     $this->line('snapshot_id: ' . $snapshot->id);
     $this->line('observations_touched: ' . $snapshot->observations_touched);
+    $this->warn('Simulator only; no MikroTik gateway was contacted and no token was required.');
 
     return 0;
-})->purpose('Submit a local fake push snapshot to ingestion without contacting a MikroTik');
+})->purpose('Simulate a full RouterOS push snapshot locally without contacting a MikroTik');
+
+Artisan::command('macho:push-snapshot-test {mikrotikDevice : MikroTik gateway ID}', function () {
+    return $this->call('macho:simulate-routeros-push', [
+        'mikrotikDevice' => $this->argument('mikrotikDevice'),
+    ]);
+})->purpose('Alias for macho:simulate-routeros-push');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

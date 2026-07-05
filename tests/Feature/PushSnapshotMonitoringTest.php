@@ -8,8 +8,10 @@ use App\Models\MikrotikDevice;
 use App\Models\MikrotikPushSnapshot;
 use App\Models\Site;
 use App\Models\User;
+use App\Services\RouterOsPushScriptGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PushSnapshotMonitoringTest extends TestCase
@@ -35,6 +37,36 @@ class PushSnapshotMonitoringTest extends TestCase
         $this->assertNotSame($token, $device->push_token_hash);
         $this->assertTrue(Hash::check($token, $device->push_token_hash));
         $this->assertNotNull($device->push_token_last_rotated_at);
+    }
+
+    public function test_routeros_script_generator_keeps_basic_and_full_scripts_available(): void
+    {
+        [, , $device] = $this->network();
+
+        $scripts = app(RouterOsPushScriptGenerator::class)->bundle($device);
+
+        $this->assertStringContainsString(route('api.mikrotik.snapshots.store', $device), $scripts['basic_script']);
+        $this->assertStringContainsString(RouterOsPushScriptGenerator::TOKEN_PLACEHOLDER, $scripts['basic_script']);
+        $this->assertStringContainsString('basic heartbeat push snapshot', $scripts['basic_script']);
+        $this->assertStringContainsString('RouterOS v7 full snapshot script', $scripts['full_script']);
+        $this->assertStringContainsString('/interface print as-value', $scripts['full_script']);
+        $this->assertStringContainsString('/interface bridge host print as-value', $scripts['full_script']);
+        $this->assertStringContainsString('/ip arp print as-value', $scripts['full_script']);
+        $this->assertStringContainsString('/ip dhcp-server lease print as-value', $scripts['full_script']);
+        $this->assertStringContainsString('Manual optional', $scripts['scheduler_snippet']);
+    }
+
+    public function test_routeros_script_generator_uses_one_time_token_only_when_passed(): void
+    {
+        [, , $device] = $this->network();
+
+        $withoutToken = app(RouterOsPushScriptGenerator::class)->bundle($device);
+        $withToken = app(RouterOsPushScriptGenerator::class)->bundle($device, 'macho_one_time_secret');
+
+        $this->assertStringNotContainsString('macho_one_time_secret', $withoutToken['basic_script']);
+        $this->assertStringContainsString(RouterOsPushScriptGenerator::TOKEN_PLACEHOLDER, $withoutToken['full_script']);
+        $this->assertStringContainsString('macho_one_time_secret', $withToken['basic_script']);
+        $this->assertStringContainsString('macho_one_time_secret', $withToken['full_script']);
     }
 
     public function test_rotating_token_invalidates_old_token(): void
@@ -156,6 +188,78 @@ class PushSnapshotMonitoringTest extends TestCase
         $this->assertTrue($observation->evidence_json['source_dhcp']);
     }
 
+    public function test_heartbeat_only_payload_is_accepted_without_observations(): void
+    {
+        [$user, $site, $device] = $this->network();
+
+        $this->actingAs($user)->patch(route('mikrotik-devices.push-monitoring.update', [$site, $device]), [
+            'push_action' => 'enable',
+        ]);
+        $token = session('push_token_once');
+
+        $this->postJson(route('api.mikrotik.snapshots.store', $device), [
+            'identity' => 'MAKARIOS-MUKONO',
+            'routeros_version' => '7.23.1',
+            'model' => 'RB951Ui-2HnD',
+            'uptime' => '7h4m57s',
+            'cpu_load' => 23,
+            'free_memory' => 12345678,
+            'total_memory' => 67108864,
+            'interfaces' => [],
+            'bridge_hosts' => [],
+            'arp_entries' => [],
+            'dhcp_leases' => [],
+            'captured_at' => null,
+        ], [
+            'Authorization' => 'Bearer ' . $token,
+        ])->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'observations_touched' => 0,
+            ]);
+
+        $this->assertDatabaseCount('mikrotik_push_snapshots', 1);
+        $this->assertDatabaseCount('device_observations', 0);
+    }
+
+    public function test_unknown_push_payload_fields_are_ignored(): void
+    {
+        [$user, $site, $device] = $this->network();
+
+        $this->actingAs($user)->patch(route('mikrotik-devices.push-monitoring.update', [$site, $device]), [
+            'push_action' => 'enable',
+        ]);
+        $token = session('push_token_once');
+
+        $this->postJson(route('api.mikrotik.snapshots.store', $device), $this->payload([
+            'token' => 'should-not-be-stored',
+            'secret' => 'should-not-be-stored',
+        ]), [
+            'Authorization' => 'Bearer ' . $token,
+        ])->assertOk();
+
+        $payload = MikrotikPushSnapshot::firstOrFail()->payload_json;
+
+        $this->assertArrayNotHasKey('token', $payload);
+        $this->assertArrayNotHasKey('secret', $payload);
+    }
+
+    public function test_oversized_array_payload_returns_422(): void
+    {
+        [$user, $site, $device] = $this->network();
+
+        $this->actingAs($user)->patch(route('mikrotik-devices.push-monitoring.update', [$site, $device]), [
+            'push_action' => 'enable',
+        ]);
+        $token = session('push_token_once');
+
+        $this->postJson(route('api.mikrotik.snapshots.store', $device), $this->payload([
+            'bridge_hosts' => array_fill(0, 1025, ['mac_address' => '58:B4:BB:F1:70:9C']),
+        ]), [
+            'Authorization' => 'Bearer ' . $token,
+        ])->assertStatus(422);
+    }
+
     public function test_same_mac_updates_existing_observation_without_duplicates(): void
     {
         [$user, $site, $device] = $this->network();
@@ -204,6 +308,43 @@ class PushSnapshotMonitoringTest extends TestCase
             'CONTENT_TYPE' => 'application/json',
         ], '{"identity":')
             ->assertStatus(422);
+    }
+
+    public function test_site_page_renders_push_script_sections_and_safety_notes(): void
+    {
+        [$user, $site] = $this->network();
+
+        $this->actingAs($user)
+            ->get(route('sites.show', $site) . '#push-snapshot-monitoring')
+            ->assertOk()
+            ->assertSee('Basic heartbeat script')
+            ->assertSee('RouterOS v7 full snapshot script')
+            ->assertSee('Optional scheduler example')
+            ->assertSee('Security notes')
+            ->assertSee('Troubleshooting notes')
+            ->assertSee('Token is shown only once')
+            ->assertSee('MACHO APP never creates this scheduler on the router');
+    }
+
+    public function test_no_routeros_script_auto_install_route_exists(): void
+    {
+        $matchingRoutes = collect(Route::getRoutes())
+            ->filter(fn ($route) => str_contains($route->uri(), 'install') && str_contains($route->uri(), 'routeros'));
+
+        $this->assertCount(0, $matchingRoutes);
+    }
+
+    public function test_simulator_command_ingests_fake_full_snapshot_without_token(): void
+    {
+        [, , $device] = $this->network();
+
+        $this->artisan('macho:simulate-routeros-push', ['mikrotikDevice' => $device->id])
+            ->expectsOutput('Local fake RouterOS push snapshot ingested.')
+            ->expectsOutput('observations_touched: 1')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseCount('mikrotik_push_snapshots', 1);
+        $this->assertDatabaseCount('device_observations', 1);
     }
 
     public function test_other_account_cannot_manage_push_token(): void
