@@ -24,6 +24,7 @@ use App\Services\MikrotikScanParserService;
 use App\Services\MikrotikPullMonitoringService;
 use App\Services\MikrotikPushSnapshotService;
 use App\Services\NetworkFaultIntelligenceService;
+use App\Services\PushMonitoringReadinessService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
@@ -482,6 +483,47 @@ Artisan::command('macho:push-snapshot-test {mikrotikDevice : MikroTik gateway ID
         'mikrotikDevice' => $this->argument('mikrotikDevice'),
     ]);
 })->purpose('Alias for macho:simulate-routeros-push');
+
+Artisan::command('macho:push-readiness {mikrotikDevice : MikroTik gateway ID} {--json : Output structured readiness JSON}', function (PushMonitoringReadinessService $readiness) {
+    $device = MikrotikDevice::find((int) $this->argument('mikrotikDevice'));
+
+    if (! $device) {
+        $this->error('MikroTik gateway not found.');
+
+        return 1;
+    }
+
+    $result = $readiness->evaluate($device);
+
+    if ($this->option('json')) {
+        $this->line(json_encode($result, JSON_PRETTY_PRINT));
+
+        return 0;
+    }
+
+    $this->info('Push monitoring readiness: ' . $result['label']);
+    $this->line('status: ' . $result['status']);
+    $this->line('endpoint_url: ' . $result['endpoint_url']);
+    $this->line('recent_snapshot_count: ' . $result['recent_snapshot_count']);
+    $this->line('snapshot_mode: ' . $result['snapshot_quality']['mode']);
+    $this->newLine();
+    $this->line('Checks:');
+
+    foreach ($result['checks'] as $check) {
+        $this->line(' - [' . strtoupper($check['status']) . '] ' . $check['title'] . ': ' . $check['message']);
+    }
+
+    $this->newLine();
+    $this->line('Recommendations:');
+
+    foreach ($result['recommendations'] as $recommendation) {
+        $this->line(' - ' . $recommendation);
+    }
+
+    $this->warn('Local readiness analysis only; no MikroTik gateway was contacted, no scan was run, and no token is required.');
+
+    return 0;
+})->purpose('Analyze local field readiness for RouterOS push monitoring without contacting a MikroTik');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

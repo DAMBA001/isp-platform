@@ -10,13 +10,23 @@ use App\Models\Site;
 use App\Models\User;
 use App\Services\RouterOsPushScriptGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class PushSnapshotMonitoringTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        URL::forceRootUrl(null);
+        URL::forceScheme(null);
+
+        parent::tearDown();
+    }
 
     public function test_token_generation_stores_hash_and_shows_raw_token_once(): void
     {
@@ -67,6 +77,104 @@ class PushSnapshotMonitoringTest extends TestCase
         $this->assertStringContainsString(RouterOsPushScriptGenerator::TOKEN_PLACEHOLDER, $withoutToken['full_script']);
         $this->assertStringContainsString('macho_one_time_secret', $withToken['basic_script']);
         $this->assertStringContainsString('macho_one_time_secret', $withToken['full_script']);
+    }
+
+    public function test_push_readiness_fails_on_localhost_app_url(): void
+    {
+        URL::forceRootUrl('http://127.0.0.1:8000');
+        URL::forceScheme('http');
+        [, , $device] = $this->network();
+        $this->enablePush($device);
+
+        $result = app(\App\Services\PushMonitoringReadinessService::class)->evaluate($device);
+
+        $this->assertSame('not_ready', $result['status']);
+        $this->assertSame('fail', collect($result['checks'])->firstWhere('key', 'endpoint_reachability')['status']);
+        $this->assertStringContainsString('field MikroTik cannot reach', collect($result['checks'])->firstWhere('key', 'endpoint_reachability')['message']);
+    }
+
+    public function test_push_readiness_detects_private_and_local_hosts(): void
+    {
+        $service = app(\App\Services\PushMonitoringReadinessService::class);
+
+        $this->assertTrue($service->classifyEndpoint('https://192.168.1.10/api/v1/mikrotik/1/snapshots')['is_local_or_private']);
+        $this->assertTrue($service->classifyEndpoint('https://routerwatch.test/api/v1/mikrotik/1/snapshots')['is_local_or_private']);
+        $this->assertTrue($service->classifyEndpoint('https://routerwatch.local/api/v1/mikrotik/1/snapshots')['is_local_or_private']);
+        $this->assertFalse($service->classifyEndpoint('https://push.example.com/api/v1/mikrotik/1/snapshots')['is_local_or_private']);
+    }
+
+    public function test_push_readiness_warns_on_http_public_url(): void
+    {
+        URL::forceRootUrl('http://push.example.com');
+        URL::forceScheme('http');
+        [, , $device] = $this->network();
+        $this->enablePush($device);
+        $this->createPushSnapshot($device, $this->payload(), now());
+
+        $result = app(\App\Services\PushMonitoringReadinessService::class)->evaluate($device->refresh());
+
+        $this->assertSame('warning', $result['status']);
+        $this->assertSame('warn', collect($result['checks'])->firstWhere('key', 'https')['status']);
+    }
+
+    public function test_push_readiness_passes_on_https_public_url_with_recent_full_snapshot(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+        $this->enablePush($device);
+        $this->createPushSnapshot($device, $this->payload(), now());
+
+        $result = app(\App\Services\PushMonitoringReadinessService::class)->evaluate($device->refresh());
+
+        $this->assertSame('ready', $result['status']);
+        $this->assertSame('Ready for field pilot', $result['label']);
+        $this->assertSame('full', $result['snapshot_quality']['mode']);
+    }
+
+    public function test_push_readiness_requires_enabled_push_and_token(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+
+        $disabled = app(\App\Services\PushMonitoringReadinessService::class)->evaluate($device);
+        $this->assertSame('not_ready', $disabled['status']);
+        $this->assertSame('fail', collect($disabled['checks'])->firstWhere('key', 'push_token')['status']);
+
+        $device->update(['push_enabled' => true, 'push_token_hash' => null]);
+        $missingToken = app(\App\Services\PushMonitoringReadinessService::class)->evaluate($device->refresh());
+
+        $this->assertSame('not_ready', $missingToken['status']);
+        $this->assertSame('Push token missing', collect($missingToken['checks'])->firstWhere('key', 'push_token')['title']);
+    }
+
+    public function test_push_readiness_warns_without_last_push(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+        $this->enablePush($device);
+
+        $result = app(\App\Services\PushMonitoringReadinessService::class)->evaluate($device);
+
+        $this->assertSame('warning', $result['status']);
+        $this->assertSame('warn', collect($result['checks'])->firstWhere('key', 'last_push')['status']);
+    }
+
+    public function test_heartbeat_snapshot_is_acceptable_but_not_full_readiness(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+        $this->enablePush($device);
+        $this->createPushSnapshot($device, $this->heartbeatPayload(), now());
+
+        $result = app(\App\Services\PushMonitoringReadinessService::class)->evaluate($device->refresh());
+
+        $this->assertSame('warning', $result['status']);
+        $this->assertSame('heartbeat', $result['snapshot_quality']['mode']);
+        $this->assertSame('Heartbeat-only snapshots', collect($result['checks'])->firstWhere('key', 'snapshot_quality')['title']);
     }
 
     public function test_rotating_token_invalidates_old_token(): void
@@ -326,6 +434,25 @@ class PushSnapshotMonitoringTest extends TestCase
             ->assertSee('MACHO APP never creates this scheduler on the router');
     }
 
+    public function test_site_page_renders_field_deployment_readiness_without_secrets(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [$user, $site, $device] = $this->network();
+        $hash = $this->enablePush($device, 'macho_super_secret_token');
+
+        $this->actingAs($user)
+            ->get(route('sites.show', $site) . '#push-snapshot-monitoring')
+            ->assertOk()
+            ->assertSee('Field deployment readiness')
+            ->assertSee('Before going to site')
+            ->assertSee('At site')
+            ->assertSee('Rollback')
+            ->assertSee('Needs review before field pilot', false)
+            ->assertDontSee('macho_super_secret_token', false)
+            ->assertDontSee($hash, false);
+    }
+
     public function test_no_routeros_script_auto_install_route_exists(): void
     {
         $matchingRoutes = collect(Route::getRoutes())
@@ -345,6 +472,43 @@ class PushSnapshotMonitoringTest extends TestCase
 
         $this->assertDatabaseCount('mikrotik_push_snapshots', 1);
         $this->assertDatabaseCount('device_observations', 1);
+    }
+
+    public function test_push_readiness_command_is_local_only_and_hides_secrets(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+        $hash = $this->enablePush($device, 'macho_command_secret');
+
+        Artisan::call('macho:push-readiness', ['mikrotikDevice' => $device->id]);
+
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('Push monitoring readiness:', $output);
+        $this->assertStringContainsString('no MikroTik gateway was contacted', $output);
+        $this->assertStringNotContainsString('macho_command_secret', $output);
+        $this->assertStringNotContainsString($hash, $output);
+    }
+
+    public function test_push_readiness_json_command_outputs_structured_status(): void
+    {
+        URL::forceRootUrl('https://push.example.com');
+        URL::forceScheme('https');
+        [, , $device] = $this->network();
+        $this->enablePush($device);
+
+        Artisan::call('macho:push-readiness', [
+            'mikrotikDevice' => $device->id,
+            '--json' => true,
+        ]);
+
+        $decoded = json_decode(Artisan::output(), true);
+
+        $this->assertIsArray($decoded);
+        $this->assertArrayHasKey('status', $decoded);
+        $this->assertArrayHasKey('checks', $decoded);
+        $this->assertArrayHasKey('recommendations', $decoded);
     }
 
     public function test_other_account_cannot_manage_push_token(): void
@@ -392,6 +556,58 @@ class PushSnapshotMonitoringTest extends TestCase
         ]);
 
         return [$user, $site, $device];
+    }
+
+    private function enablePush(MikrotikDevice $device, string $token = 'macho_test_token'): string
+    {
+        $hash = Hash::make($token);
+
+        $device->update([
+            'push_enabled' => true,
+            'push_token_hash' => $hash,
+            'push_token_last_rotated_at' => now(),
+        ]);
+
+        return $hash;
+    }
+
+    private function createPushSnapshot(MikrotikDevice $device, array $payload, $receivedAt): MikrotikPushSnapshot
+    {
+        $snapshot = MikrotikPushSnapshot::create([
+            'account_id' => $device->account_id,
+            'site_id' => $device->site_id,
+            'mikrotik_device_id' => $device->id,
+            'payload_json' => $payload,
+            'identity' => $payload['identity'] ?? null,
+            'routeros_version' => $payload['routeros_version'] ?? null,
+            'model' => $payload['model'] ?? null,
+            'cpu_load' => $payload['cpu_load'] ?? null,
+            'free_memory' => $payload['free_memory'] ?? null,
+            'total_memory' => $payload['total_memory'] ?? null,
+            'captured_at' => $payload['captured_at'] ?? null,
+            'source_ip' => '203.0.113.10',
+            'received_at' => $receivedAt,
+            'processed_at' => $receivedAt,
+            'status' => 'processed',
+            'observations_touched' => empty($payload['bridge_hosts']) && empty($payload['arp_entries']) && empty($payload['dhcp_leases']) ? 0 : 1,
+        ]);
+
+        $device->update([
+            'last_push_seen_at' => $receivedAt,
+            'last_push_ip' => '203.0.113.10',
+        ]);
+
+        return $snapshot;
+    }
+
+    private function heartbeatPayload(): array
+    {
+        return array_replace($this->payload(), [
+            'interfaces' => [],
+            'bridge_hosts' => [],
+            'arp_entries' => [],
+            'dhcp_leases' => [],
+        ]);
     }
 
     private function payload(array $overrides = []): array

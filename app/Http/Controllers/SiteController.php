@@ -10,6 +10,7 @@ use App\Models\NetworkFaultEvent;
 use App\Services\FaultAlertService;
 use App\Services\OnboardingService;
 use App\Services\PlanLimitService;
+use App\Services\PushMonitoringReadinessService;
 use App\Services\RolePermissionService;
 use App\Services\RouterOsPushScriptGenerator;
 use Illuminate\Http\RedirectResponse;
@@ -74,7 +75,8 @@ class SiteController extends Controller
         Site $site,
         OnboardingService $onboarding,
         PlanLimitService $planLimits,
-        RouterOsPushScriptGenerator $pushScripts
+        RouterOsPushScriptGenerator $pushScripts,
+        PushMonitoringReadinessService $pushReadiness
     ): View
     {
         $this->authorizeSite($request, $site);
@@ -123,6 +125,8 @@ class SiteController extends Controller
 
                 return [$device->id => $pushScripts->bundle($device, $token)];
             });
+        $pushReadinessResults = $site->mikrotikDevices
+            ->mapWithKeys(fn ($device) => [$device->id => $pushReadiness->evaluate($device)]);
 
         return view('sites.show', [
             'site' => $site,
@@ -132,6 +136,7 @@ class SiteController extends Controller
             'faultAlertDeliveries' => $faultAlertDeliveries,
             'faultNotificationRule' => $faultNotificationRule,
             'routerOsPushScripts' => $routerOsPushScripts,
+            'pushReadinessResults' => $pushReadinessResults,
             'continuousMonitoringAllowed' => $planLimits->canUseContinuousMonitoring($request->user()->account),
         ]);
     }

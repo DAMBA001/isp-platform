@@ -509,6 +509,12 @@
                                 @php
                                     $tokenForThisDevice = session('push_token_device_id') === $device->id ? session('push_token_once') : null;
                                     $scriptBundle = $routerOsPushScripts[$device->id] ?? [];
+                                    $pushReadiness = $pushReadinessResults[$device->id] ?? null;
+                                    $pushReadinessBadgeStatus = match ($pushReadiness['status'] ?? 'not_ready') {
+                                        'ready' => 'healthy',
+                                        'warning' => 'warning',
+                                        default => 'failed',
+                                    };
                                     $endpointUrl = $scriptBundle['endpoint_url'] ?? route('api.mikrotik.snapshots.store', $device);
                                     $recentPushSnapshots = $device->pushSnapshots()->latest('received_at')->limit(5)->get();
                                 @endphp
@@ -572,6 +578,105 @@
                                             <p class="text-sm font-bold text-amber-900">Copy this token now. It is shown only once.</p>
                                             <p class="mt-2 break-all rounded-md bg-white px-3 py-2 font-mono text-xs text-amber-950">{{ $tokenForThisDevice }}</p>
                                         </div>
+                                    @endif
+
+                                    @if ($pushReadiness)
+                                        <section class="mt-4 rounded-lg border border-slate-200 bg-white p-4">
+                                            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                                <div>
+                                                    <h5 class="text-sm font-bold text-slate-900">Field deployment readiness</h5>
+                                                    <p class="mt-1 text-xs text-slate-500">
+                                                        Local readiness checks only. This does not contact the MikroTik or test the public internet path.
+                                                    </p>
+                                                </div>
+                                                <x-ui.status-badge :status="$pushReadinessBadgeStatus">{{ $pushReadiness['label'] }}</x-ui.status-badge>
+                                            </div>
+
+                                            <div class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Endpoint reachability</p>
+                                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ collect($pushReadiness['checks'])->firstWhere('key', 'endpoint_reachability')['title'] ?? 'Unknown' }}</p>
+                                                    <p class="mt-1 text-xs text-slate-500">{{ collect($pushReadiness['checks'])->firstWhere('key', 'endpoint_reachability')['message'] ?? '' }}</p>
+                                                </div>
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">HTTPS</p>
+                                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ collect($pushReadiness['checks'])->firstWhere('key', 'https')['title'] ?? 'Unknown' }}</p>
+                                                    <p class="mt-1 text-xs text-slate-500">{{ collect($pushReadiness['checks'])->firstWhere('key', 'https')['message'] ?? '' }}</p>
+                                                </div>
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Push token</p>
+                                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ collect($pushReadiness['checks'])->firstWhere('key', 'push_token')['title'] ?? 'Unknown' }}</p>
+                                                    <p class="mt-1 text-xs text-slate-500">{{ collect($pushReadiness['checks'])->firstWhere('key', 'token_rotation')['title'] ?? 'Token rotation check pending' }}</p>
+                                                </div>
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Last push seen</p>
+                                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ $pushReadiness['last_push_seen_at']?->diffForHumans() ?? 'Never' }}</p>
+                                                    <p class="mt-1 text-xs text-slate-500">Source IP: {{ $pushReadiness['last_push_source_ip'] ?: 'Unknown' }}</p>
+                                                </div>
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Snapshot quality</p>
+                                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ ucfirst($pushReadiness['snapshot_quality']['mode']) }} evidence</p>
+                                                    <p class="mt-1 text-xs text-slate-500">{{ $pushReadiness['recent_snapshot_count'] }} recent snapshot(s); bridge {{ $pushReadiness['snapshot_quality']['counts']['bridge_hosts'] }}, ARP {{ $pushReadiness['snapshot_quality']['counts']['arp_entries'] }}, DHCP {{ $pushReadiness['snapshot_quality']['counts']['dhcp_leases'] }}.</p>
+                                                </div>
+                                                <div class="rounded-md border border-cyan-200 bg-cyan-50 p-3">
+                                                    <p class="text-xs font-semibold uppercase tracking-wide text-cyan-800">Next recommended action</p>
+                                                    <p class="mt-1 text-sm font-semibold text-cyan-950">{{ $pushReadiness['next_action'] }}</p>
+                                                </div>
+                                            </div>
+
+                                            <div class="mt-4 overflow-x-auto">
+                                                <table class="min-w-full text-xs">
+                                                    <thead>
+                                                    <tr class="border-b">
+                                                        <th class="py-2 pr-3 text-left">Check</th>
+                                                        <th class="py-2 pr-3 text-left">Status</th>
+                                                        <th class="py-2 pr-3 text-left">What it means</th>
+                                                    </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                    @foreach ($pushReadiness['checks'] as $check)
+                                                        <tr class="border-b">
+                                                            <td class="py-2 pr-3 font-semibold text-slate-900">{{ $check['title'] }}</td>
+                                                            <td class="py-2 pr-3">
+                                                                <x-ui.status-badge :status="$check['status'] === 'pass' ? 'healthy' : ($check['status'] === 'warn' ? 'warning' : 'failed')">{{ ucfirst($check['status']) }}</x-ui.status-badge>
+                                                            </td>
+                                                            <td class="py-2 pr-3 text-slate-600">{{ $check['message'] }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <div class="mt-4 grid gap-3 lg:grid-cols-3">
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <h6 class="text-xs font-bold uppercase tracking-wide text-slate-600">Before going to site</h6>
+                                                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                                                        <li>Deploy MACHO APP to a public HTTPS URL and set APP_URL to that domain.</li>
+                                                        <li>Confirm the snapshot endpoint is reachable from outside your LAN.</li>
+                                                        <li>Generate or rotate the push token, copy it once, and start with heartbeat.</li>
+                                                        <li>Use a 5 to 15 minute interval and keep rollback steps ready.</li>
+                                                    </ul>
+                                                </div>
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <h6 class="text-xs font-bold uppercase tracking-wide text-slate-600">At site</h6>
+                                                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                                                        <li>Paste the reviewed script manually on the MikroTik.</li>
+                                                        <li>Run it once manually and confirm the snapshot appears here.</li>
+                                                        <li>Add the scheduler manually only after the heartbeat is stable.</li>
+                                                        <li>For RB951-class hardware, start small and watch CPU/memory.</li>
+                                                    </ul>
+                                                </div>
+                                                <div class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                                                    <h6 class="text-xs font-bold uppercase tracking-wide text-slate-600">Rollback</h6>
+                                                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                                                        <li>Disable the scheduler manually on the MikroTik.</li>
+                                                        <li>Disable push monitoring in MACHO APP.</li>
+                                                        <li>Rotate the token if it was exposed.</li>
+                                                        <li>Keep historical snapshots for troubleshooting.</li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        </section>
                                     @endif
 
                                     <div class="mt-4 grid gap-4 lg:grid-cols-2">
