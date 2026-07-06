@@ -504,6 +504,79 @@
                             <span class="macho-badge border-cyan-200 bg-cyan-50 text-cyan-700">Read-only push</span>
                         </div>
 
+                        @php
+                            $deploymentBadgeStatus = match ($deploymentReadiness['status'] ?? 'not_ready') {
+                                'ready' => 'healthy',
+                                'warning' => 'warning',
+                                default => 'failed',
+                            };
+                            $deploymentChecks = collect($deploymentReadiness['checks'] ?? []);
+                            $publicUrlCheck = $deploymentChecks->firstWhere('key', 'public_app_url');
+                            $httpsCheck = $deploymentChecks->firstWhere('key', 'https');
+                            $schedulerRequirement = $deploymentChecks->firstWhere('key', 'scheduler_requirement');
+                            $queueRequirement = $deploymentChecks->firstWhere('key', 'queue_worker_requirement');
+                        @endphp
+
+                        <section class="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                            <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-950">Public HTTPS deployment readiness</h4>
+                                    <p class="mt-1 text-xs text-slate-600">
+                                        Local 127.0.0.1 is okay for development only. Field MikroTik push monitoring requires public HTTPS; after deployment, update APP_URL and use the generated endpoint from the deployed app.
+                                    </p>
+                                </div>
+                                <x-ui.status-badge :status="$deploymentBadgeStatus">{{ ucfirst(str_replace('_', ' ', $deploymentReadiness['status'] ?? 'not_ready')) }}</x-ui.status-badge>
+                            </div>
+
+                            <div class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">APP_URL</p>
+                                    <p class="mt-1 break-all font-mono text-xs text-slate-800">{{ $deploymentReadiness['app_url'] ?? config('app.url') }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $publicUrlCheck['title'] ?? 'APP_URL status unknown' }}</p>
+                                </div>
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">HTTPS</p>
+                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ $httpsCheck['title'] ?? 'HTTPS status unknown' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $httpsCheck['message'] ?? '' }}</p>
+                                </div>
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Scheduler</p>
+                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ $schedulerRequirement['title'] ?? 'Scheduler requirement' }}</p>
+                                    <p class="mt-1 font-mono text-xs text-slate-500">* * * * * php /path/to/artisan schedule:run</p>
+                                </div>
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Queue worker</p>
+                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ $queueRequirement['title'] ?? 'Queue worker requirement' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $queueRequirement['message'] ?? 'Run a supervised worker if queues are enabled.' }}</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3">
+                                <p class="text-sm font-bold text-amber-950">Next recommended action</p>
+                                <p class="mt-1 text-xs text-amber-900">{{ $deploymentReadiness['next_action'] ?? 'Deploy to public HTTPS, then rotate the push token from the deployed app.' }}</p>
+                                <p class="mt-2 text-xs text-amber-900">Regenerate/rotate the push token after deployment. Do not install a RouterOS script copied from the local 127.0.0.1 endpoint.</p>
+                            </div>
+
+                            <div class="mt-3 grid gap-3 lg:grid-cols-2">
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <h5 class="text-xs font-bold uppercase tracking-wide text-slate-600">Before deployment</h5>
+                                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                                        @foreach (($deploymentReadiness['production_checklist'] ?? []) as $item)
+                                            <li>{{ $item }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <h5 class="text-xs font-bold uppercase tracking-wide text-slate-600">Before field MikroTik</h5>
+                                    <ul class="mt-2 space-y-1 text-xs text-slate-600">
+                                        @foreach (($deploymentReadiness['field_mikrotik_checklist'] ?? []) as $item)
+                                            <li>{{ $item }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            </div>
+                        </section>
+
                         <div class="space-y-5">
                             @foreach ($site->mikrotikDevices as $device)
                                 @php

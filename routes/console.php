@@ -18,6 +18,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\MonitoringService;
 use App\Services\DeviceObservationService;
+use App\Services\DeploymentReadinessService;
 use App\Services\FaultAlertService;
 use App\Services\FreeScanService;
 use App\Services\MikrotikScanParserService;
@@ -598,6 +599,50 @@ Artisan::command('macho:field-trial-readiness {mikrotikDevice : MikroTik gateway
 
     return 0;
 })->purpose('Analyze local push monitoring field-trial readiness without contacting a MikroTik');
+
+Artisan::command('macho:deployment-readiness {--json : Output structured readiness JSON}', function (DeploymentReadinessService $readiness) {
+    $result = $readiness->evaluate();
+
+    if ($this->option('json')) {
+        $this->line(json_encode($result, JSON_PRETTY_PRINT));
+
+        return $result['status'] === 'not_ready' ? 1 : 0;
+    }
+
+    $badge = match ($result['status']) {
+        'ready' => 'READY',
+        'warning' => 'WARNING',
+        default => 'NOT READY',
+    };
+
+    $this->info('Public HTTPS deployment readiness: ' . $badge);
+    $this->line('status: ' . $result['status']);
+    $this->line('app_url: ' . ($result['app_url'] ?: 'unset'));
+    $this->line('host: ' . ($result['url']['host'] ?: 'unknown'));
+    $this->line('scheme: ' . ($result['url']['scheme'] ?: 'unknown'));
+    $this->newLine();
+    $this->line('Checks:');
+
+    foreach ($result['checks'] as $check) {
+        $this->line(' - [' . strtoupper($check['status']) . '] ' . $check['title'] . ': ' . $check['message']);
+    }
+
+    $this->newLine();
+    $this->line('Next recommended action: ' . $result['next_action']);
+
+    if ($result['recommendations'] !== []) {
+        $this->newLine();
+        $this->line('Recommendations:');
+
+        foreach ($result['recommendations'] as $recommendation) {
+            $this->line(' - ' . $recommendation);
+        }
+    }
+
+    $this->warn('Local deployment readiness analysis only; no MikroTik gateway was contacted, no scan was run, no notification was sent, and no .env value was changed.');
+
+    return $result['status'] === 'not_ready' ? 1 : 0;
+})->purpose('Analyze public HTTPS deployment readiness for field push monitoring without external calls');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

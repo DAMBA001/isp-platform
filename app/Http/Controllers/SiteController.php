@@ -8,6 +8,7 @@ use App\Models\FaultAlertDelivery;
 use App\Models\FaultNotificationRule;
 use App\Models\MikrotikDevice;
 use App\Models\NetworkFaultEvent;
+use App\Services\DeploymentReadinessService;
 use App\Services\FaultAlertService;
 use App\Services\OnboardingService;
 use App\Services\PlanLimitService;
@@ -78,7 +79,8 @@ class SiteController extends Controller
         OnboardingService $onboarding,
         PlanLimitService $planLimits,
         RouterOsPushScriptGenerator $pushScripts,
-        PushMonitoringReadinessService $pushReadiness
+        PushMonitoringReadinessService $pushReadiness,
+        DeploymentReadinessService $deploymentReadiness
     ): View
     {
         $this->authorizeSite($request, $site);
@@ -139,6 +141,7 @@ class SiteController extends Controller
             'networkFaultEvents' => $networkFaultEvents,
             'faultAlertDeliveries' => $faultAlertDeliveries,
             'faultNotificationRule' => $faultNotificationRule,
+            'deploymentReadiness' => $deploymentReadiness->evaluate(),
             'routerOsPushScripts' => $routerOsPushScripts,
             'pushReadinessResults' => $pushReadinessResults,
             'pushFieldTrialSummaries' => $pushFieldTrialSummaries,
