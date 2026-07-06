@@ -515,6 +515,9 @@
                             $httpsCheck = $deploymentChecks->firstWhere('key', 'https');
                             $schedulerRequirement = $deploymentChecks->firstWhere('key', 'scheduler_requirement');
                             $queueRequirement = $deploymentChecks->firstWhere('key', 'queue_worker_requirement');
+                            $appEnvCheck = $deploymentChecks->firstWhere('key', 'app_env');
+                            $appDebugCheck = $deploymentChecks->firstWhere('key', 'app_debug');
+                            $deploymentDocsCheck = $deploymentChecks->firstWhere('key', 'deployment_docs');
                         @endphp
 
                         <section class="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -549,12 +552,39 @@
                                     <p class="mt-1 text-sm font-semibold text-slate-900">{{ $queueRequirement['title'] ?? 'Queue worker requirement' }}</p>
                                     <p class="mt-1 text-xs text-slate-500">{{ $queueRequirement['message'] ?? 'Run a supervised worker if queues are enabled.' }}</p>
                                 </div>
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">APP_ENV</p>
+                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ $appEnvCheck['title'] ?? 'APP_ENV status unknown' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $appEnvCheck['message'] ?? '' }}</p>
+                                </div>
+                                <div class="rounded-md border border-slate-200 bg-white p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">APP_DEBUG</p>
+                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ $appDebugCheck['title'] ?? 'APP_DEBUG status unknown' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $appDebugCheck['message'] ?? '' }}</p>
+                                </div>
+                                <div class="rounded-md border border-slate-200 bg-white p-3 md:col-span-2">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">VPS runbook</p>
+                                    <p class="mt-1 text-sm font-semibold text-slate-900">{{ $deploymentDocsCheck['title'] ?? 'Deployment docs status unknown' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">Reference docs/VPS_PRODUCTION_DEPLOYMENT_RUNBOOK.md and docs/PRODUCTION_ENV_CHECKLIST.md before field rollout.</p>
+                                </div>
                             </div>
 
                             <div class="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3">
                                 <p class="text-sm font-bold text-amber-950">Next recommended action</p>
                                 <p class="mt-1 text-xs text-amber-900">{{ $deploymentReadiness['next_action'] ?? 'Deploy to public HTTPS, then rotate the push token from the deployed app.' }}</p>
-                                <p class="mt-2 text-xs text-amber-900">Regenerate/rotate the push token after deployment. Do not install a RouterOS script copied from the local 127.0.0.1 endpoint.</p>
+                                <p class="mt-2 text-xs text-amber-900">Public HTTPS deployment must happen before field MikroTik push trial. Regenerate/rotate the push token after deployment, then copy scripts only from the deployed HTTPS app.</p>
+                            </div>
+
+                            <div class="mt-3 grid gap-3 lg:grid-cols-2">
+                                <div class="rounded-md border border-cyan-200 bg-cyan-50 p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-cyan-800">Production smoke test</p>
+                                    <p class="mt-1 text-xs text-cyan-900">Run this on the deployed VPS after `.env`, migrations, build assets, scheduler, and queue worker are configured.</p>
+                                    <p class="mt-2 break-all rounded bg-white px-3 py-2 font-mono text-xs text-cyan-950">php artisan macho:production-smoke-test</p>
+                                </div>
+                                <div class="rounded-md border border-cyan-200 bg-cyan-50 p-3">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-cyan-800">Deployment checklist summary</p>
+                                    <p class="mt-1 text-xs text-cyan-900">Use Ubuntu VPS, Nginx, PHP-FPM, Composer, npm build, database migrations, HTTPS certificate, scheduler cron, Supervisor queue worker, writable logs/storage, and backups.</p>
+                                </div>
                             </div>
 
                             <div class="mt-3 grid gap-3 lg:grid-cols-2">

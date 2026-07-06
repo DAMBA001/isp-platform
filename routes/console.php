@@ -27,6 +27,7 @@ use App\Services\MikrotikPushSnapshotService;
 use App\Services\NetworkFaultIntelligenceService;
 use App\Services\PushMonitoringFieldTrialService;
 use App\Services\PushMonitoringReadinessService;
+use App\Services\ProductionSmokeTestService;
 use App\Services\ScannerReadinessService;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Inspiring;
@@ -643,6 +644,48 @@ Artisan::command('macho:deployment-readiness {--json : Output structured readine
 
     return $result['status'] === 'not_ready' ? 1 : 0;
 })->purpose('Analyze public HTTPS deployment readiness for field push monitoring without external calls');
+
+Artisan::command('macho:production-smoke-test {--json : Output structured smoke-test JSON}', function (ProductionSmokeTestService $smokeTest) {
+    $result = $smokeTest->evaluate();
+
+    if ($this->option('json')) {
+        $this->line(json_encode($result, JSON_PRETTY_PRINT));
+
+        return $result['status'] === 'not_ready' ? 1 : 0;
+    }
+
+    $badge = match ($result['status']) {
+        'ready' => 'READY',
+        'warning' => 'WARNING',
+        default => 'NOT READY',
+    };
+
+    $this->info('Production smoke test: ' . $badge);
+    $this->line('status: ' . $result['status']);
+    $this->line('deployment_readiness_status: ' . $result['deployment_readiness_status']);
+    $this->newLine();
+    $this->line('Checks:');
+
+    foreach ($result['checks'] as $check) {
+        $this->line(' - [' . strtoupper($check['status']) . '] ' . $check['title'] . ': ' . $check['message']);
+    }
+
+    $this->newLine();
+    $this->line('Deployment next action: ' . $result['deployment_next_action']);
+
+    if ($result['recommendations'] !== []) {
+        $this->newLine();
+        $this->line('Recommendations:');
+
+        foreach ($result['recommendations'] as $recommendation) {
+            $this->line(' - ' . $recommendation);
+        }
+    }
+
+    $this->warn('Local production smoke test only; no MikroTik gateway was contacted, no scan was run, no notification was sent, and no .env value was changed.');
+
+    return $result['status'] === 'not_ready' ? 1 : 0;
+})->purpose('Run local-only production smoke checks without contacting MikroTik or external services');
 
 Artisan::command('macho:seed-demo', function () {
     $this->call('db:seed', [

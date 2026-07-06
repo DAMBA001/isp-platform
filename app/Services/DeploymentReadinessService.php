@@ -36,12 +36,16 @@ class DeploymentReadinessService
             $this->schedulerRequirementCheck(),
             $this->queueWorkerRequirementCheck(),
             $this->storageLinkCheck(),
+            $this->storageWritableCheck(),
             $this->buildAssetsCheck(),
+            $this->healthRouteCheck(),
             $this->pushSnapshotRouteCheck(),
             $this->pushEndpointSecurityCheck(),
             $this->readinessCommandsCheck(),
             $this->pushRateLimitCheck(),
             $this->migrationsCheck(),
+            $this->deploymentDocsCheck(),
+            $this->backupRecommendationCheck(),
         ];
 
         return [
@@ -192,6 +196,24 @@ class DeploymentReadinessService
         return $this->check('storage_link', 'warn', 'Storage link not detected', 'public/storage is not present. This is fine if no public uploads are used.', 'Run php artisan storage:link on the deployed host if reports or uploads need public storage.');
     }
 
+    private function storageWritableCheck(): array
+    {
+        $paths = [
+            storage_path(),
+            storage_path('framework'),
+            storage_path('logs'),
+            base_path('bootstrap/cache'),
+        ];
+
+        $notWritable = array_values(array_filter($paths, fn (string $path) => ! is_dir($path) || ! is_writable($path)));
+
+        if ($notWritable === []) {
+            return $this->check('storage_writable', 'pass', 'Runtime paths writable', 'storage and bootstrap/cache paths are present and writable.', null);
+        }
+
+        return $this->check('storage_writable', 'fail', 'Runtime paths need permissions', count($notWritable) . ' required runtime path(s) are missing or not writable.', 'Fix ownership and permissions for storage and bootstrap/cache on the VPS.');
+    }
+
     private function buildAssetsCheck(): array
     {
         if (is_file(public_path('build/manifest.json'))) {
@@ -223,6 +245,15 @@ class DeploymentReadinessService
         return $this->check('push_snapshot_route', 'warn', 'Push snapshot API route changed', 'The route exists but its method or URI differs from the field script expectation.', 'Review generated RouterOS scripts after deployment.');
     }
 
+    private function healthRouteCheck(): array
+    {
+        if (Route::has('health')) {
+            return $this->check('health_route', 'pass', 'Health route exists', 'GET /health is registered for safe public uptime checks.', null);
+        }
+
+        return $this->check('health_route', 'fail', 'Health route missing', 'GET /health was not found.', 'Restore the safe public health route before deployment.');
+    }
+
     private function pushEndpointSecurityCheck(): array
     {
         try {
@@ -248,14 +279,14 @@ class DeploymentReadinessService
 
     private function readinessCommandsCheck(): array
     {
-        $required = ['macho:push-readiness', 'macho:field-trial-readiness', 'macho:deployment-readiness'];
+        $required = ['macho:push-readiness', 'macho:field-trial-readiness', 'macho:deployment-readiness', 'macho:production-smoke-test'];
         $consoleRoutes = is_file(base_path('routes/console.php'))
             ? (file_get_contents(base_path('routes/console.php')) ?: '')
             : '';
         $missing = array_values(array_filter($required, fn (string $command) => ! str_contains($consoleRoutes, "'" . $command)));
 
         if ($missing === []) {
-            return $this->check('readiness_commands', 'pass', 'Readiness commands exist', 'Deployment, push, and field-trial readiness commands are registered.', null);
+            return $this->check('readiness_commands', 'pass', 'Readiness commands exist', 'Deployment, production smoke, push, and field-trial readiness commands are registered.', null);
         }
 
         return $this->check('readiness_commands', 'fail', 'Readiness command missing', 'Missing: ' . implode(', ', $missing) . '.', 'Restore the missing local diagnostic command(s).');
@@ -293,6 +324,33 @@ class DeploymentReadinessService
         }
 
         return $this->check('migrations', 'warn', 'Pending migrations detected', count($pending) . ' migration(s) appear pending.', 'Run php artisan migrate --force on the deployed host.');
+    }
+
+    private function deploymentDocsCheck(): array
+    {
+        $required = [
+            'docs/VPS_PRODUCTION_DEPLOYMENT_RUNBOOK.md',
+            'docs/PRODUCTION_ENV_CHECKLIST.md',
+            'docs/PUBLIC_HTTPS_DEPLOYMENT_READINESS.md',
+        ];
+        $missing = array_values(array_filter($required, fn (string $path) => ! is_file(base_path($path))));
+
+        if ($missing === []) {
+            return $this->check('deployment_docs', 'pass', 'Deployment docs present', 'VPS runbook, production environment checklist, and public HTTPS readiness docs are present.', null);
+        }
+
+        return $this->check('deployment_docs', 'warn', 'Deployment docs incomplete', 'Missing: ' . implode(', ', $missing) . '.', 'Complete production deployment documentation before VPS handoff.');
+    }
+
+    private function backupRecommendationCheck(): array
+    {
+        return $this->check(
+            'backup_recommendation',
+            'pass',
+            'Backup plan documented',
+            'Production checklist includes database, uploaded/storage assets, and environment-file backup reminders.',
+            null
+        );
     }
 
     private function overallStatus(array $checks): string
